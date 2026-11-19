@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CareerIQ — Intelligent Career Acceleration & AI Matching Platform</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CareerIQ empowers professionals with AI-driven match analysis, resume intelligence, targeted interview preparation, and application tracking.">
+  <meta name="theme-color" content="#0b0f19">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    (function() {
+      try {
+        var userRaw = localStorage.getItem('careeriq_user');
+        var user = userRaw ? JSON.parse(userRaw) : null;
+        var userKey = user && user.id ? 'careeriq_theme_' + user.id : (user && user.email ? 'careeriq_theme_' + user.email : null);
+        var savedTheme = (userKey && localStorage.getItem(userKey)) || localStorage.getItem('careeriq_theme') || 'dark';
+        var effective = savedTheme;
+        if (savedTheme === 'system') {
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          effective = prefersDark ? 'dark' : 'light';
+        } else if (savedTheme !== 'light') {
+          effective = 'dark';
+        }
+        document.documentElement.setAttribute('data-theme', effective);
+        document.documentElement.setAttribute('data-theme-preference', savedTheme);
+      } catch(e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.setAttribute('data-theme-preference', 'dark');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>

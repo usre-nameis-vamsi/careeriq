@@ -1,0 +1,28 @@
+<div class="app-layout" id="app-layout-root">
+  <!-- Top Global Navbar with Live Status Indicator -->
+  <app-navbar></app-navbar>
+
+  <!-- Main View Area -->
+  <main class="content-wrapper" [class.with-sidebar]="!isLandingPage">
+    <!-- Sidebar only on dashboard/app pages -->
+    <app-sidebar *ngIf="!isLandingPage"></app-sidebar>
+
+    <!-- Dynamic Routed Views -->
+    <div class="route-viewport" [class.app-page-container]="!isLandingPage">
+      <router-outlet></router-outlet>
+    </div>
+  </main>
+
+  <!-- Global Footer -->
+  <footer class="app-footer">
+    <div class="footer-content">
+      <div class="footer-left">
+        <span class="footer-brand">CareerIQ</span>
+        <span class="footer-copy">© 2026 CareerIQ Platform · Engineered for Tech Excellence · Developed by Vamsi Chanumolu</span>
+      </div>
+      <div class="footer-right">
+        <span class="footer-badge">Java 21 · Spring Boot 3 · PostgreSQL · Angular</span>
+      </div>
+    </div>
+  </footer>
+</div>

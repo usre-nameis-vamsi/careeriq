@@ -1,0 +1,727 @@
+<div class="prep-page" id="interview-prep-root">
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="header-titles">
+      <div class="header-badge">
+        <span class="pulse-dot"></span>
+        <span>Curated High-Yield Curriculum</span>
+      </div>
+      <h1 class="page-title">Technical Interview Preparation & Mastery</h1>
+      <p class="page-subtitle">
+        Structured engineering curriculum across 7 core disciplines with in-depth technical lessons and timed evaluation
+        quizzes.
+      </p>
+    </div>
+
+    <!-- Navigation / Mode Tabs -->
+    <div class="prep-view-tabs glass-panel">
+      <button class="tab-btn" [class.active]="activeTab === 'curriculum'" (click)="setTab('curriculum')"
+        id="tab-curriculum-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+        <span>Curriculum & Learning</span>
+      </button>
+
+      <button class="tab-btn" [class.active]="activeTab === 'results'" (click)="setTab('results')" id="tab-results-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 14 14"></polyline>
+        </svg>
+        <span>Quiz Results</span>
+        <span class="count-tag" *ngIf="quizHistory.length > 0">{{ quizHistory.length }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Global Feedback Alerts -->
+  <div *ngIf="successMessage" class="alert-banner success animate-fade-in">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+      <polyline points="22 4 12 14.01 9 11.01"></polyline>
+    </svg>
+    <span>{{ successMessage }}</span>
+    <button class="btn-close" (click)="successMessage = null">✕</button>
+  </div>
+
+  <div *ngIf="errorMessage" class="alert-banner danger animate-fade-in">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+    </svg>
+    <span>{{ errorMessage }}</span>
+    <button class="btn-close" (click)="errorMessage = null">✕</button>
+  </div>
+
+  <!-- Progress Overview Banner (Part 8) -->
+  <section class="progress-hero glass-panel" *ngIf="curriculumProgress">
+    <div class="progress-hero-main">
+      <div class="progress-header">
+        <div class="progress-badge-wrap">
+          <span class="progress-badge">Full Engineering Track</span>
+          <span class="rule-hint">Subsection mastery requires both learning completion &amp; passing a quiz</span>
+        </div>
+        <div class="progress-pct font-mono">
+          {{ curriculumProgress.overallCompletionPercentage }}% Complete
+        </div>
+      </div>
+
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" [style.width.%]="curriculumProgress.overallCompletionPercentage"></div>
+      </div>
+
+      <div class="progress-stats-grid">
+        <div class="stat-pill">
+          <span class="stat-num">{{ curriculumProgress.completedSubsections }} / {{ curriculumProgress.totalSubsections
+            }}</span>
+          <span class="stat-lbl">Subsections Mastered</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-num">{{ curriculumProgress.totalQuizzesAttempted }}</span>
+          <span class="stat-lbl">Quizzes Evaluated</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-num font-mono">{{ curriculumProgress.averageQuizScore }}%</span>
+          <span class="stat-lbl">Average Quiz Score</span>
+        </div>
+        <div class="stat-pill" *ngIf="selectedCategoryProgress">
+          <span class="stat-num">{{ selectedCategoryProgress.completedSubsections }} / {{
+            selectedCategoryProgress.totalSubsections }}</span>
+          <span class="stat-lbl">{{ selectedCategory }} Mastered ({{ selectedCategoryProgress.completionPercentage
+            }}%)</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 1: CURRICULUM & LEARNING                                              -->
+  <!-- ========================================================================= -->
+  <main *ngIf="activeTab === 'curriculum'" class="curriculum-view animate-fade-in">
+    <!-- Category Tabs -->
+    <div class="category-tabs-bar glass-panel">
+      <button *ngFor="let cat of categories" class="category-tab-btn" [class.active]="selectedCategory === cat"
+        (click)="selectCategory(cat)">
+        <span class="cat-name">{{ cat }}</span>
+        <span class="cat-progress-pill" *ngIf="getCategoryProgress(cat) as cp">
+          {{ cp.completionPercentage }}%
+        </span>
+      </button>
+    </div>
+
+    <!-- Filter & Toolbar -->
+    <div class="curriculum-toolbar glass-panel">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" [(ngModel)]="searchQuery" class="search-input"
+          placeholder="Search subsections in {{ selectedCategory }} (e.g. concurrency, indexing, routing)...">
+        <button *ngIf="searchQuery" class="clear-search-btn" (click)="searchQuery = ''">✕</button>
+      </div>
+
+      <!-- Difficulty Selector: Entry, Mid, Senior (Staff removed) -->
+      <div class="difficulty-selector">
+        <span class="diff-label">Target Level:</span>
+        <div class="diff-btn-group">
+          <button *ngFor="let diff of difficulties" class="diff-btn" [class.active]="selectedDifficulty === diff"
+            (click)="setDifficulty(diff)">
+            {{ diff }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <app-loading-state *ngIf="isLoadingSubsections" message="Loading curriculum modules for {{ selectedCategory }}...">
+    </app-loading-state>
+
+    <!-- Error State -->
+    <app-error-state *ngIf="loadError && !isLoadingSubsections" title="Failed to Load Curriculum" [message]="loadError"
+      (retry)="loadCategorySubsections(selectedCategory)">
+    </app-error-state>
+
+    <!-- Subsections List -->
+    <div *ngIf="!isLoadingSubsections && !loadError" class="subsections-grid">
+      <div *ngIf="filteredSubsections.length === 0" class="empty-subsections glass-panel">
+        <p>No subsections match "{{ searchQuery }}".</p>
+        <button class="btn btn-secondary btn-sm" (click)="searchQuery = ''">Clear Search</button>
+      </div>
+
+      <article *ngFor="let sub of filteredSubsections" class="subsection-card glass-panel"
+        [class.fully-completed]="sub.fullyCompleted">
+        <div class="sub-header">
+          <div class="sub-title-wrap">
+            <span class="sub-index">#{{ sub.orderIndex < 10 ? '0' + sub.orderIndex : sub.orderIndex }}</span>
+                <h3 class="sub-title">{{ sub.title }}</h3>
+          </div>
+
+          <div class="sub-status-badges">
+            <span class="badge"
+              [ngClass]="sub.fullyCompleted ? 'badge-mastered' : (sub.learningCompleted || sub.quizCompleted ? 'badge-progress' : 'badge-unstarted')">
+              {{ sub.fullyCompleted ? '★ Mastered' : (sub.learningCompleted || sub.quizCompleted ? 'In Progress' : 'Not
+              Started') }}
+            </span>
+          </div>
+        </div>
+
+        <div class="sub-steps-status">
+          <!-- Step 1: Study Material -->
+          <div class="step-status" [class.done]="sub.learningCompleted">
+            <span class="step-icon">{{ sub.learningCompleted ? '✓' : '○' }}</span>
+            <span class="step-text">Learning Material: <strong>{{ sub.learningCompleted ? 'Completed' : 'Pending'
+                }}</strong></span>
+          </div>
+
+          <!-- Step 2: Quiz -->
+          <div class="step-status" [class.done]="sub.quizCompleted">
+            <span class="step-icon">{{ sub.quizCompleted ? '✓' : '○' }}</span>
+            <span class="step-text">
+              Timed Quiz:
+              <strong *ngIf="sub.quizCompleted">Passed ({{ sub.bestQuizScore }}%)</strong>
+              <strong *ngIf="!sub.quizCompleted">Not Attempted</strong>
+              <span *ngIf="sub.attemptsCount && sub.attemptsCount > 0" class="sub-attempts-tag">({{ sub.attemptsCount
+                }}/4 attempts)</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="sub-footer">
+          <button class="btn btn-secondary btn-sm" (click)="openLearning(sub)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+            <span>Study Material</span>
+          </button>
+
+          <button class="btn btn-primary btn-sm" (click)="openQuizStart(sub)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <span>Take Quiz</span>
+          </button>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 2: QUIZ RESULTS & HISTORY (Part 7)                                    -->
+  <!-- ========================================================================= -->
+  <main *ngIf="activeTab === 'results'" class="results-view animate-fade-in">
+    <div class="results-header glass-panel">
+      <div>
+        <h2>Completed Quiz Attempts &amp; Evaluations</h2>
+        <p>Review your test history, inspect detailed question evaluations, and track your passing status.</p>
+      </div>
+      <button class="btn btn-secondary btn-sm" (click)="loadQuizHistory()">
+        Refresh History
+      </button>
+    </div>
+
+    <app-loading-state *ngIf="isLoadingHistory" message="Loading your completed quiz attempts...">
+    </app-loading-state>
+
+    <div *ngIf="!isLoadingHistory && quizHistory.length === 0" class="empty-history glass-panel">
+      <div class="empty-icon">📝</div>
+      <h3>No Quiz Attempts Recorded Yet</h3>
+      <p>Select any technical subsection from the curriculum to take a timed 10-question evaluation.</p>
+      <button class="btn btn-primary" (click)="setTab('curriculum')">Explore Curriculum</button>
+    </div>
+
+    <div *ngIf="!isLoadingHistory && quizHistory.length > 0" class="history-cards-grid">
+      <article *ngFor="let attempt of quizHistory" class="history-card glass-panel animate-fade-in">
+        <div class="h-card-top">
+          <div class="h-card-badges">
+            <span class="badge badge-category">{{ attempt.category }}</span>
+            <span class="badge badge-difficulty">{{ attempt.difficulty }}</span>
+            <span class="badge" [ngClass]="attempt.passed ? 'badge-passed' : 'badge-failed'">
+              {{ attempt.passed ? 'PASSED (≥60%)' : 'FAILED (<60%)' }} </span>
+          </div>
+          <div class="h-score font-mono" [class.score-pass]="attempt.passed" [class.score-fail]="!attempt.passed">
+            {{ attempt.scorePercentage }}%
+          </div>
+        </div>
+
+        <h3 class="h-subsection-title">{{ attempt.subsectionTitle }}</h3>
+
+        <div class="h-meta-row">
+          <span>Attempt {{ attempt.attemptNumber }} of {{ attempt.maxAttempts || 4 }}</span>
+          <span>•</span>
+          <span>{{ attempt.correctAnswers }} of {{ attempt.totalQuestions }} correct</span>
+          <span>•</span>
+          <span>{{ formatRelativeTime(attempt.submittedAt) }}</span>
+        </div>
+
+        <div class="h-footer">
+          <button class="btn btn-secondary btn-sm" (click)="viewDetailResult(attempt)">
+            View Detailed Review
+          </button>
+          <button *ngIf="attempt.remainingAttempts > 0" class="btn btn-primary btn-sm"
+            (click)="reattemptFromHistory(attempt)">
+            Reattempt ({{ attempt.remainingAttempts }} left)
+          </button>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 1: STRUCTURED LEARNING MATERIAL (Part 5)                            -->
+  <!-- ========================================================================= -->
+  <div *ngIf="showLearningModal" class="modal-backdrop" (click)="closeLearningModal()">
+    <div class="modal-dialog modal-xl glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <div class="learning-header-badges">
+            <span class="badge badge-category">{{ currentLearningContent?.category }}</span>
+            <span class="badge badge-difficulty">{{ currentLearningContent?.difficulty }} Level</span>
+            <span *ngIf="currentLearningContent?.learningCompleted" class="badge badge-passed">✓ Study Material
+              Completed</span>
+          </div>
+          <h2 class="modal-title">{{ currentLearningContent?.title }}</h2>
+        </div>
+        <button class="btn-close" (click)="closeLearningModal()">✕</button>
+      </div>
+
+      <div class="modal-body learning-body" *ngIf="!isLoadingLearning && currentLearningContent">
+        <!-- 1. Topic Intro -->
+        <section class="learning-section">
+          <h3 class="section-heading">
+            <span class="section-num">01</span> Topic Overview &amp; Fundamentals
+          </h3>
+          <p class="section-p">{{ currentLearningContent.introduction }}</p>
+        </section>
+
+        <!-- 2. Detailed Technical Explanation -->
+        <section class="learning-section">
+          <h3 class="section-heading">
+            <span class="section-num">02</span> Detailed Technical Deep Dive
+          </h3>
+          <div class="explanation-box">
+            <p class="section-p" *ngFor="let para of splitParagraphs(currentLearningContent.detailedExplanation)">
+              {{ para }}
+            </p>
+          </div>
+        </section>
+
+        <!-- 3. Key Concepts -->
+        <section class="learning-section"
+          *ngIf="currentLearningContent.keyConcepts && currentLearningContent.keyConcepts.length > 0">
+          <h3 class="section-heading">
+            <span class="section-num">03</span> Architectural Core Concepts
+          </h3>
+          <div class="concepts-grid">
+            <div *ngFor="let c of currentLearningContent.keyConcepts" class="concept-card">
+              <span class="concept-bullet">◆</span>
+              <p>{{ c }}</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Practical Implementation & Code Snippet -->
+        <section class="learning-section"
+          *ngIf="currentLearningContent.practicalImplementation || currentLearningContent.codeSnippet">
+          <h3 class="section-heading">
+            <span class="section-num">04</span> Practical Implementation &amp; Code Example
+          </h3>
+          <pre
+            class="code-container font-mono"><code>{{ currentLearningContent.practicalImplementation || currentLearningContent.codeSnippet }}</code></pre>
+        </section>
+
+        <!-- 5. Real-World Production Use Cases -->
+        <section class="learning-section"
+          *ngIf="(currentLearningContent.realWorldUseCases || currentLearningContent.realWorldApplications) && ((currentLearningContent.realWorldUseCases || currentLearningContent.realWorldApplications)?.length ?? 0) > 0">
+          <h3 class="section-heading">
+            <span class="section-num">05</span> Real-World Production Use Cases
+          </h3>
+          <ul class="styled-bullet-list">
+            <li
+              *ngFor="let uc of (currentLearningContent.realWorldUseCases || currentLearningContent.realWorldApplications)">
+              {{ uc }}</li>
+          </ul>
+        </section>
+
+        <!-- 6. High-Yield Interview Questions -->
+        <section class="learning-section"
+          *ngIf="(currentLearningContent.interviewQuestions || currentLearningContent.commonInterviewQuestions) && ((currentLearningContent.interviewQuestions || currentLearningContent.commonInterviewQuestions)?.length ?? 0) > 0">
+          <h3 class="section-heading">
+            <span class="section-num">06</span> High-Yield Interview Questions &amp; Angles
+          </h3>
+          <div class="interview-qa-list">
+            <div
+              *ngFor="let qa of (currentLearningContent.interviewQuestions || currentLearningContent.commonInterviewQuestions); let i = index"
+              class="qa-item">
+              <span class="qa-q">Q{{ i + 1 }}: {{ qa }}</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. Common Pitfalls & Anti-Patterns -->
+        <section class="learning-section"
+          *ngIf="(currentLearningContent.commonPitfalls || currentLearningContent.importantMistakes) && ((currentLearningContent.commonPitfalls || currentLearningContent.importantMistakes)?.length ?? 0) > 0">
+          <h3 class="section-heading heading-pitfall">
+            <span class="section-num">07</span> Common Pitfalls &amp; Anti-Patterns
+          </h3>
+          <ul class="pitfall-list">
+            <li *ngFor="let pf of (currentLearningContent.commonPitfalls || currentLearningContent.importantMistakes)">
+              {{ pf }}</li>
+          </ul>
+        </section>
+
+        <!-- 8. Key Takeaways -->
+        <section class="learning-section"
+          *ngIf="currentLearningContent.keyTakeaways && currentLearningContent.keyTakeaways.length > 0">
+          <h3 class="section-heading">
+            <span class="section-num">08</span> Architectural Takeaways &amp; Executive Summary
+          </h3>
+          <ul class="takeaway-list">
+            <li *ngFor="let t of currentLearningContent.keyTakeaways">{{ t }}</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="modal-body" *ngIf="isLoadingLearning">
+        <app-loading-state message="Loading structured technical lesson..."></app-loading-state>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeLearningModal()">Close</button>
+
+        <button *ngIf="!currentLearningContent?.learningCompleted" class="btn btn-success"
+          [disabled]="isMarkingComplete" (click)="markLearningComplete()">
+          <span *ngIf="!isMarkingComplete">✓ Mark Lesson as Completed</span>
+          <span *ngIf="isMarkingComplete">Saving Progress...</span>
+        </button>
+
+        <button *ngIf="currentLearningContent?.learningCompleted" class="btn btn-secondary" disabled>
+          ✓ Lesson Completed
+        </button>
+
+        <button class="btn btn-primary" (click)="transitionToQuiz()">
+          Take Timed Quiz →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 2: DEDICATED TIMED QUIZ (Part 6)                                     -->
+  <!-- ========================================================================= -->
+  <div *ngIf="showQuizModal" class="modal-backdrop" (click)="confirmCloseQuiz()">
+    <div class="modal-dialog modal-lg glass-panel" (click)="$event.stopPropagation()">
+
+      <!-- STAGE A: STARTING SCREEN -->
+      <div *ngIf="quizStage === 'START'" class="quiz-start-view">
+        <div class="modal-header">
+          <div>
+            <span class="badge badge-category">{{ quizSubsection?.category }}</span>
+            <h2 class="modal-title">Timed Evaluation: {{ quizSubsection?.title }}</h2>
+          </div>
+          <button class="btn-close" (click)="closeQuizModal()">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="quiz-specs-grid">
+            <div class="spec-card">
+              <span class="spec-icon">❓</span>
+              <span class="spec-value">10 Questions</span>
+              <span class="spec-label">Single Correct Choice</span>
+            </div>
+            <div class="spec-card">
+              <span class="spec-icon">⏱</span>
+              <span class="spec-value">10 Minutes</span>
+              <span class="spec-label">Auto-submits at 0:00</span>
+            </div>
+            <div class="spec-card">
+              <span class="spec-icon">🎯</span>
+              <span class="spec-value">60%</span>
+              <span class="spec-label">Passing Threshold</span>
+            </div>
+            <div class="spec-card">
+              <span class="spec-icon">🔄</span>
+              <span class="spec-value">Max 4 Attempts</span>
+              <span class="spec-label">1 Initial + 3 Reattempts</span>
+            </div>
+          </div>
+
+          <div class="quiz-rules-callout glass-panel">
+            <h4>Evaluation Instructions:</h4>
+            <ul>
+              <li><strong>Mandatory Navigation:</strong> You must select an answer before saving and moving to the next
+                question.</li>
+              <li><strong>Integrity:</strong> Answers are not revealed during the active test. Correct answers and
+                detailed technical explanations are provided after submission.</li>
+              <li><strong>Timer begins:</strong> The countdown timer will start immediately when you click <em>"Start
+                  Evaluation Quiz"</em> below.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-secondary" (click)="closeQuizModal()">Cancel</button>
+          <button class="btn btn-primary btn-lg" (click)="startActiveQuiz()" [disabled]="isStartingQuiz">
+            <span *ngIf="!isStartingQuiz">Start Evaluation Quiz</span>
+            <span *ngIf="isStartingQuiz">Preparing Questions...</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE B: ACTIVE QUIZ VIEW -->
+      <div *ngIf="quizStage === 'ACTIVE' && activeQuiz" class="quiz-active-view">
+        <div class="modal-header quiz-active-header">
+          <div>
+            <div class="active-quiz-meta">
+              <span class="badge badge-category">{{ activeQuiz.category }}</span>
+              <span class="badge badge-difficulty">{{ activeQuiz.difficulty }}</span>
+              <span class="active-attempt-tag font-mono">Attempt {{ activeQuiz.attemptNumber }} of {{
+                activeQuiz.maxAttempts }}</span>
+            </div>
+            <h3 class="modal-title" style="font-size: 1.15rem; margin-top: 4px;">{{ activeQuiz.subsectionTitle }}</h3>
+          </div>
+
+          <!-- Prominent Countdown Timer -->
+          <div class="quiz-timer-badge font-mono" [class.timer-urgent]="timerRemainingSeconds < 120">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 14 14"></polyline>
+            </svg>
+            <span>{{ formatTimer(timerRemainingSeconds) }}</span>
+          </div>
+        </div>
+
+        <div class="modal-body" *ngIf="currentQuestion">
+          <!-- Question Tracker & Progress Bar -->
+          <div class="question-tracker">
+            <span class="tracker-text">Question <strong>{{ currentQuestionIndex + 1 }}</strong> of {{
+              activeQuiz.questions.length }}</span>
+            <div class="tracker-bar">
+              <div class="tracker-fill"
+                [style.width.%]="((currentQuestionIndex + 1) / activeQuiz.questions.length) * 100"></div>
+            </div>
+          </div>
+
+          <!-- Question Prompt -->
+          <div class="question-card-active">
+            <h4 class="active-prompt">{{ currentQuestion.questionText }}</h4>
+
+            <!-- Options A, B, C, D -->
+            <div class="options-group">
+              <label *ngFor="let opt of [
+                  { key: 'A', text: currentQuestion.optionA },
+                  { key: 'B', text: currentQuestion.optionB },
+                  { key: 'C', text: currentQuestion.optionC },
+                  { key: 'D', text: currentQuestion.optionD }
+                ]" class="option-item" [class.selected]="selectedOption === opt.key">
+                <input type="radio" name="quizOption" [value]="opt.key" [checked]="selectedOption === opt.key"
+                  (change)="selectQuizOption(opt.key)">
+                <span class="opt-key-circle font-mono">{{ opt.key }}</span>
+                <span class="opt-text">{{ opt.text }}</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer quiz-footer-nav">
+          <button class="btn btn-secondary btn-sm" [disabled]="currentQuestionIndex === 0" (click)="prevQuizQuestion()">
+            ← Previous Question
+          </button>
+
+          <div class="footer-center-hint">
+            <span *ngIf="!selectedOption" class="answer-required-hint">Select an option to advance</span>
+            <span *ngIf="selectedOption" class="answer-saved-hint">✓ Choice saved</span>
+          </div>
+
+          <button *ngIf="currentQuestionIndex < activeQuiz.questions.length - 1" class="btn btn-primary btn-sm"
+            [disabled]="!selectedOption" (click)="nextQuizQuestion()">
+            Save &amp; Move Next →
+          </button>
+
+          <button *ngIf="currentQuestionIndex === activeQuiz.questions.length - 1" class="btn btn-accent btn-sm"
+            [disabled]="!selectedOption || isSubmittingQuiz" (click)="submitQuizNow()">
+            <span *ngIf="!isSubmittingQuiz">Submit Quiz ✓</span>
+            <span *ngIf="isSubmittingQuiz">Scoring Evaluation...</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE C: RESULTS & DETAILED REVIEW -->
+      <div *ngIf="quizStage === 'RESULTS' && quizResult" class="quiz-results-view">
+        <div class="modal-header">
+          <div>
+            <span class="badge badge-category">{{ quizResult.category }}</span>
+            <h2 class="modal-title">Evaluation Results: {{ quizResult.subsectionTitle }}</h2>
+          </div>
+          <button class="btn-close" (click)="closeQuizModal()">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Score Hero Banner -->
+          <div class="quiz-score-banner glass-panel" [class.banner-pass]="quizResult.passed"
+            [class.banner-fail]="!quizResult.passed">
+            <div class="score-circle-wrap font-mono">
+              <span class="score-big">{{ quizResult.scorePercentage }}%</span>
+              <span class="score-sub">{{ quizResult.correctAnswers }} / {{ quizResult.totalQuestions }} Correct</span>
+            </div>
+
+            <div class="score-summary-meta">
+              <span class="badge badge-lg" [ngClass]="quizResult.passed ? 'badge-passed' : 'badge-failed'">
+                {{ quizResult.passed ? 'PASSED (≥ 60%)' : 'NEEDS IMPROVEMENT (< 60%)' }} </span>
+                  <p class="score-p">
+                    {{ quizResult.passed
+                    ? 'Congratulations! You have demonstrated core architectural proficiency for this subsection.'
+                    : 'You did not meet the 60% passing threshold on this attempt. Review the detailed explanations
+                    below and reattempt.' }}
+                  </p>
+                  <div class="score-stats-row">
+                    <span>Attempt: <strong>{{ quizResult.attemptNumber }} of {{ quizResult.maxAttempts || 4
+                        }}</strong></span>
+                    <span>•</span>
+                    <span>Remaining: <strong>{{ quizResult.remainingAttempts }} reattempts</strong></span>
+                    <span>•</span>
+                    <span>Time Spent: <strong>{{ formatTimer(quizResult.timeSpentSeconds) }}</strong></span>
+                  </div>
+            </div>
+          </div>
+
+          <!-- Subsection Mastery Status Callout -->
+          <div class="mastery-status-callout glass-panel">
+            <span>Subsection Status:</span>
+            <strong *ngIf="quizResult.passed" style="color: #34d399;">
+              ✓ Quiz Requirement Satisfied! Complete learning material to achieve 100% mastery.
+            </strong>
+            <strong *ngIf="!quizResult.passed" style="color: #f87171;">
+              Quiz not yet passed. Reattempt to unlock subsection mastery.
+            </strong>
+          </div>
+
+          <!-- Question-by-Question Review List -->
+          <h3 class="review-title">Detailed Question Evaluation &amp; Explanations</h3>
+
+          <div class="review-questions-list">
+            <div *ngFor="let q of quizResult.questions; let i = index" class="review-item glass-panel"
+              [class.review-correct]="q.isCorrect" [class.review-incorrect]="!q.isCorrect">
+              <div class="review-item-header">
+                <span class="review-q-num">Q{{ i + 1 }}</span>
+                <span class="badge" [ngClass]="q.isCorrect ? 'badge-passed' : 'badge-failed'">
+                  {{ q.isCorrect ? '✓ Correct' : '✕ Incorrect' }}
+                </span>
+              </div>
+
+              <h4 class="review-q-text">{{ q.questionText }}</h4>
+
+              <div class="review-answers-grid">
+                <div class="answer-badge-card" [class.user-correct]="q.isCorrect" [class.user-wrong]="!q.isCorrect">
+                  <span class="card-label">Your Selection:</span>
+                  <span class="card-choice font-mono">Option {{ q.selectedOption || 'None' }}</span>
+                </div>
+
+                <div class="answer-badge-card correct-badge-card" *ngIf="!q.isCorrect">
+                  <span class="card-label">Correct Option:</span>
+                  <span class="card-choice font-mono">Option {{ q.correctOption }}</span>
+                </div>
+              </div>
+
+              <!-- In-depth Explanation -->
+              <div class="explanation-box">
+                <span class="explanation-title">Technical Explanation:</span>
+                <p>{{ q.explanation }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-secondary" (click)="closeQuizModal()">Close</button>
+          <button *ngIf="quizResult.remainingAttempts > 0" class="btn btn-primary" (click)="reattemptFromResults()">
+            Reattempt Evaluation ({{ quizResult.remainingAttempts }} left)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 3: DETAIL QUIZ RESULT REVIEW FROM HISTORY                           -->
+  <!-- ========================================================================= -->
+  <div *ngIf="showDetailResultModal && detailQuizResult" class="modal-backdrop" (click)="closeDetailResult()">
+    <div class="modal-dialog modal-xl glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-category">{{ detailQuizResult.category }}</span>
+          <h2 class="modal-title">Evaluation Review: {{ detailQuizResult.subsectionTitle }}</h2>
+        </div>
+        <button class="btn-close" (click)="closeDetailResult()" aria-label="Close review modal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="quiz-score-banner glass-panel" [class.banner-pass]="detailQuizResult.passed"
+          [class.banner-fail]="!detailQuizResult.passed">
+          <div class="score-circle-wrap font-mono">
+            <span class="score-big">{{ detailQuizResult.scorePercentage }}%</span>
+            <span class="score-sub">{{ detailQuizResult.correctAnswers }} / {{ detailQuizResult.totalQuestions }}
+              Correct</span>
+          </div>
+
+          <div class="score-summary-meta">
+            <span class="badge badge-lg" [ngClass]="detailQuizResult.passed ? 'badge-passed' : 'badge-failed'">
+              {{ detailQuizResult.passed ? 'PASSED (≥ 60%)' : 'FAILED (< 60%)' }} </span>
+                <div class="score-stats-row" style="margin-top: 8px;">
+                  <span>Attempt: <strong>{{ detailQuizResult.attemptNumber }} of {{ detailQuizResult.maxAttempts || 4
+                      }}</strong></span>
+                  <span>•</span>
+                  <span>Level: <strong>{{ detailQuizResult.difficulty }}</strong></span>
+                  <span>•</span>
+                  <span>Date: <strong>{{ formatRelativeTime(detailQuizResult.submittedAt) }}</strong></span>
+                </div>
+          </div>
+        </div>
+
+        <h3 class="review-title">Question Breakdown</h3>
+
+        <div class="review-questions-list">
+          <div *ngFor="let q of detailQuizResult.questions; let i = index" class="review-item glass-panel"
+            [class.review-correct]="q.isCorrect" [class.review-incorrect]="!q.isCorrect">
+            <div class="review-item-header">
+              <span class="review-q-num">Q{{ i + 1 }}</span>
+              <span class="badge" [ngClass]="q.isCorrect ? 'badge-passed' : 'badge-failed'">
+                {{ q.isCorrect ? '✓ Correct' : '✕ Incorrect' }}
+              </span>
+            </div>
+
+            <h4 class="review-q-text">{{ q.questionText }}</h4>
+
+            <div class="review-answers-grid">
+              <div class="answer-badge-card" [class.user-correct]="q.isCorrect" [class.user-wrong]="!q.isCorrect">
+                <span class="card-label">Your Selection:</span>
+                <span class="card-choice font-mono">Option {{ q.selectedOption || 'None' }}</span>
+              </div>
+
+              <div class="answer-badge-card correct-badge-card" *ngIf="!q.isCorrect">
+                <span class="card-label">Correct Option:</span>
+                <span class="card-choice font-mono">Option {{ q.correctOption }}</span>
+              </div>
+            </div>
+
+            <div class="explanation-box">
+              <span class="explanation-title">Technical Explanation:</span>
+              <p>{{ q.explanation }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeDetailResult()">Close</button>
+        <button *ngIf="detailQuizResult.remainingAttempts > 0" class="btn btn-primary"
+          (click)="reattemptFromHistory(detailQuizResult)">
+          Reattempt Quiz ({{ detailQuizResult.remainingAttempts }} left)
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,16 @@
+.env
+**/.env*
+!**/.env.example
+.git
+.gitignore
+target/
+*.log
+logs/
+*.pem
+*.key
+*.p12
+.idea/
+.vscode/
+*.class
+temp/
+tmp/

@@ -1,0 +1,1297 @@
+import { Component, OnInit, OnDestroy, HostListener, inject, ChangeDetectorRef } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Router, ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
+import { ApiService } from '../../../core/services/api.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { UserDto } from '../../../core/models/auth.model';
+
+function passwordMatchValidator(control: AbstractControl): ValidationErrors | null {
+  const password = control.get('password')?.value;
+  const confirmPassword = control.get('confirmPassword')?.value;
+  if (!password || !confirmPassword) return null;
+  return password === confirmPassword ? null : { passwordMismatch: true };
+}
+
+function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors | null {
+  const newPassword = control.get('newPassword')?.value;
+  const confirmPassword = control.get('confirmPassword')?.value;
+  if (!newPassword || !confirmPassword) return null;
+  return newPassword === confirmPassword ? null : { passwordMismatch: true };
+}
+
+@Component({
+  selector: 'app-navbar',
+  standalone: true,
+  imports: [CommonModule, RouterLink, RouterLinkActive, ReactiveFormsModule],
+  template: `
+    <header class="navbar-wrapper glass-panel">
+      <div class="navbar-container">
+        <!-- 1. CareerIQ Logo and Branding & 2. Home Link -->
+        <div class="navbar-brand-group">
+          <a routerLink="/" class="navbar-brand" id="nav-brand-logo" title="CareerIQ Home">
+            <div class="brand-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                <path d="M2 17l10 5 10-5"></path>
+                <path d="M2 12l10 5 10-5"></path>
+              </svg>
+            </div>
+            <span class="brand-name">Career<span class="brand-accent">IQ</span></span>
+          </a>
+
+          <nav class="navbar-nav">
+            <a routerLink="/"
+               routerLinkActive="active"
+               [routerLinkActiveOptions]="{ exact: true }"
+               class="nav-link-home"
+               id="nav-home-link">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" class="home-icon">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                <polyline points="9 22 9 12 15 12 15 22"></polyline>
+              </svg>
+              <span>Home</span>
+            </a>
+          </nav>
+        </div>
+
+        <!-- 3. Auth & User Navigation -->
+        <div class="nav-actions">
+          <!-- Auth Status & Controls -->
+          <ng-container *ngIf="currentUser; else guestActions">
+            <div class="user-menu-wrapper" (click)="$event.stopPropagation()">
+              <button class="user-profile-badge" (click)="toggleUserDropdown()" aria-label="User Account Menu" id="nav-user-dropdown-btn">
+                <div class="user-avatar">{{ getInitials(currentUser.fullName || currentUser.email) }}</div>
+                <span class="user-name" title="{{ currentUser.email }}">{{ currentUser.fullName || currentUser.email }}</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" class="dropdown-chevron" [class.rotated]="isUserDropdownOpen">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <!-- Sleek User Dropdown Menu -->
+              <div *ngIf="isUserDropdownOpen" class="user-dropdown-menu glass-panel animate-scale-up" id="nav-user-dropdown-menu">
+                <div class="dropdown-header">
+                  <div class="dropdown-avatar">{{ getInitials(currentUser.fullName || currentUser.email) }}</div>
+                  <div class="dropdown-user-info">
+                    <strong class="user-full-name">{{ currentUser.fullName || 'Candidate' }}</strong>
+                    <span class="user-email-text">{{ currentUser.email }}</span>
+                  </div>
+                </div>
+
+                <div class="dropdown-divider"></div>
+
+                <nav class="dropdown-nav">
+                  <a routerLink="/profile" (click)="closeUserDropdown()" class="dropdown-item" id="nav-dropdown-profile">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                    <span>Profile</span>
+                  </a>
+
+                  <a routerLink="/personalization" (click)="closeUserDropdown()" class="dropdown-item" id="nav-dropdown-personalization">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="3"></circle>
+                      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                    </svg>
+                    <span>Personalization</span>
+                  </a>
+
+                  <a routerLink="/settings" (click)="closeUserDropdown()" class="dropdown-item" id="nav-dropdown-settings">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="3"></circle>
+                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span>Settings</span>
+                  </a>
+
+                  <button (click)="openHelpModal(); closeUserDropdown()" class="dropdown-item" id="nav-dropdown-help">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                    <span>Help &amp; Support</span>
+                  </button>
+                </nav>
+
+                <div class="dropdown-divider"></div>
+
+                <div class="dropdown-footer">
+                  <button class="dropdown-item text-danger" (click)="logout(); closeUserDropdown()" id="nav-dropdown-logout">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                      <polyline points="16 17 21 12 16 7"></polyline>
+                      <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span>Log Out</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+          <ng-template #guestActions>
+            <button class="btn btn-ghost btn-sm" (click)="openAuthModal('LOGIN', '/dashboard')" id="nav-signin-btn">
+              Sign In
+            </button>
+            <button class="btn btn-primary btn-sm" (click)="openAuthModal('REGISTER', '/dashboard')" id="nav-signup-btn">
+              Get Started
+            </button>
+          </ng-template>
+        </div>
+      </div>
+    </header>
+
+    <!-- Auth Modal: Rendered outside header to prevent backdrop-filter clipping -->
+    <div *ngIf="showAuthModal" class="modal-backdrop animate-fade-in" (click)="closeAuthModal()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="tab-toggles" *ngIf="authMode === 'LOGIN' || authMode === 'REGISTER'">
+            <button
+              class="tab-toggle-btn"
+              [class.active]="authMode === 'LOGIN'"
+              (click)="setAuthMode('LOGIN')">
+              Sign In
+            </button>
+            <button
+              class="tab-toggle-btn"
+              [class.active]="authMode === 'REGISTER'"
+              (click)="setAuthMode('REGISTER')">
+              Create Account
+            </button>
+          </div>
+          <div *ngIf="authMode === 'FORGOT' || authMode === 'RESET'">
+            <h3 class="modal-title">{{ authMode === 'FORGOT' ? 'Account Recovery' : 'Reset Password' }}</h3>
+          </div>
+          <button class="btn-close" (click)="closeAuthModal()" title="Close dialog">✕</button>
+        </div>
+
+        <!-- Error / Info Feedback in Auth Modal -->
+        <div *ngIf="authError" class="auth-error-banner animate-fade-in">
+          {{ authError }}
+        </div>
+        <div *ngIf="authNotice" class="auth-notice-banner animate-fade-in">
+          {{ authNotice }}
+        </div>
+
+        <div class="modal-body">
+          <!-- 1. LOGIN FORM -->
+          <form *ngIf="authMode === 'LOGIN'" [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+            <div class="form-group">
+              <label class="form-label" for="login-identifier">Email or Mobile Number *</label>
+              <input
+                id="login-identifier"
+                type="text"
+                class="form-control"
+                formControlName="identifier"
+                placeholder="name@careeriq.com or +1 555-0199">
+              <div *ngIf="loginForm.get('identifier')?.invalid && loginForm.get('identifier')?.touched" class="form-error">
+                Email or registered mobile number is required.
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+              <div class="label-with-action">
+                <label class="form-label" for="login-password">Password *</label>
+                <button type="button" class="btn-link-action" (click)="showPassword = !showPassword">
+                  {{ showPassword ? 'Hide' : 'Show' }}
+                </button>
+              </div>
+              <input
+                id="login-password"
+                [type]="showPassword ? 'text' : 'password'"
+                class="form-control"
+                formControlName="password"
+                placeholder="••••••••">
+              <div *ngIf="loginForm.get('password')?.invalid && loginForm.get('password')?.touched" class="form-error">
+                Password is required.
+              </div>
+            </div>
+
+            <div class="form-row-between" style="margin-top: 12px;">
+              <label class="checkbox-label font-sm">
+                <input type="checkbox" formControlName="rememberMe">
+                <span>Remember me</span>
+              </label>
+              <a href="javascript:void(0)" class="link-muted font-sm" (click)="setAuthMode('FORGOT')">
+                Forgot password?
+              </a>
+            </div>
+
+            <div class="modal-actions" style="margin-top: 22px;">
+              <button type="button" class="btn btn-secondary" (click)="closeAuthModal()">Cancel</button>
+              <button type="submit" class="btn btn-primary" [disabled]="loginForm.invalid || isAuthSubmitting">
+                <span>{{ isAuthSubmitting ? 'Authenticating...' : 'Sign In' }}</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- 2. REGISTER FORM -->
+          <form *ngIf="authMode === 'REGISTER'" [formGroup]="registerForm" (ngSubmit)="submitRegister()">
+            <div class="form-group">
+              <label class="form-label" for="reg-fullname">Full Name *</label>
+              <input
+                id="reg-fullname"
+                type="text"
+                class="form-control"
+                formControlName="fullName"
+                placeholder="e.g. Alex Morgan">
+              <div *ngIf="registerForm.get('fullName')?.invalid && registerForm.get('fullName')?.touched" class="form-error">
+                Full name is required.
+              </div>
+            </div>
+
+            <div class="form-row" style="margin-top: 12px;">
+              <div class="form-group flex-1">
+                <label class="form-label" for="reg-email">Email Address *</label>
+                <input
+                  id="reg-email"
+                  type="email"
+                  class="form-control"
+                  formControlName="email"
+                  placeholder="alex@careeriq.com">
+                <div *ngIf="registerForm.get('email')?.invalid && registerForm.get('email')?.touched" class="form-error">
+                  Valid email address is required.
+                </div>
+              </div>
+
+              <div class="form-group flex-1">
+                <label class="form-label" for="reg-mobile">Mobile Number (Optional)</label>
+                <input
+                  id="reg-mobile"
+                  type="tel"
+                  class="form-control"
+                  formControlName="mobileNumber"
+                  placeholder="+1 (555) 019-2834">
+              </div>
+            </div>
+
+            <div class="form-row" style="margin-top: 12px;">
+              <div class="form-group flex-1">
+                <div class="label-with-action">
+                  <label class="form-label" for="reg-password">Password *</label>
+                  <button type="button" class="btn-link-action" (click)="showRegPassword = !showRegPassword">
+                    {{ showRegPassword ? 'Hide' : 'Show' }}
+                  </button>
+                </div>
+                <input
+                  id="reg-password"
+                  [type]="showRegPassword ? 'text' : 'password'"
+                  class="form-control"
+                  formControlName="password"
+                  placeholder="Min 6 characters">
+                <div *ngIf="registerForm.get('password')?.invalid && registerForm.get('password')?.touched" class="form-error">
+                  Password must be at least 6 characters.
+                </div>
+              </div>
+
+              <div class="form-group flex-1">
+                <label class="form-label" for="reg-confirm-password">Confirm Password *</label>
+                <input
+                  id="reg-confirm-password"
+                  [type]="showRegPassword ? 'text' : 'password'"
+                  class="form-control"
+                  formControlName="confirmPassword"
+                  placeholder="Re-enter password">
+                <div *ngIf="registerForm.hasError('passwordMismatch') && registerForm.get('confirmPassword')?.touched" class="form-error">
+                  Passwords do not match.
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+              <label class="checkbox-label font-sm">
+                <input type="checkbox" formControlName="agreeTerms">
+                <span>I agree to the CareerIQ terms of service & data isolation policies</span>
+              </label>
+              <div *ngIf="registerForm.get('agreeTerms')?.invalid && registerForm.get('agreeTerms')?.touched" class="form-error">
+                You must accept the terms to create an account.
+              </div>
+            </div>
+
+            <div class="modal-actions" style="margin-top: 20px;">
+              <button type="button" class="btn btn-secondary" (click)="closeAuthModal()">Cancel</button>
+              <button type="submit" class="btn btn-primary" [disabled]="registerForm.invalid || isAuthSubmitting">
+                <span>{{ isAuthSubmitting ? 'Creating Account...' : 'Create Account' }}</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- 3. FORGOT PASSWORD FORM -->
+          <form *ngIf="authMode === 'FORGOT'" [formGroup]="forgotForm" (ngSubmit)="submitForgotPassword()">
+            <p class="modal-desc">
+              Enter your registered email address or mobile number to generate a secure recovery token.
+            </p>
+            <div class="form-group" style="margin-top: 12px;">
+              <label class="form-label" for="forgot-identifier">Registered Email or Mobile *</label>
+              <input
+                id="forgot-identifier"
+                type="text"
+                class="form-control"
+                formControlName="identifier"
+                placeholder="name@careeriq.com or +1 555-0199">
+            </div>
+
+            <div class="modal-actions" style="margin-top: 20px;">
+              <button type="button" class="btn btn-secondary" (click)="setAuthMode('LOGIN')">Back to Sign In</button>
+              <button type="submit" class="btn btn-primary" [disabled]="forgotForm.invalid || isAuthSubmitting">
+                <span>{{ isAuthSubmitting ? 'Submitting...' : 'Request Token' }}</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- 4. RESET PASSWORD FORM -->
+          <form *ngIf="authMode === 'RESET'" [formGroup]="resetForm" (ngSubmit)="submitResetPassword()">
+            <div class="form-group">
+              <label class="form-label" for="reset-token">Password Reset Token *</label>
+              <input
+                id="reset-token"
+                type="text"
+                class="form-control font-mono"
+                formControlName="token"
+                placeholder="Enter 32-character token">
+            </div>
+
+            <div class="form-group" style="margin-top: 12px;">
+              <label class="form-label" for="reset-new-password">New Password *</label>
+              <input
+                id="reset-new-password"
+                type="password"
+                class="form-control"
+                formControlName="newPassword"
+                placeholder="Min 6 characters">
+            </div>
+
+            <div class="form-group" style="margin-top: 12px;">
+              <label class="form-label" for="reset-confirm-password">Confirm New Password *</label>
+              <input
+                id="reset-confirm-password"
+                type="password"
+                class="form-control"
+                formControlName="confirmPassword"
+                placeholder="Re-enter new password">
+              <div *ngIf="resetForm.hasError('passwordMismatch') && resetForm.get('confirmPassword')?.touched" class="form-error">
+                Passwords do not match.
+              </div>
+            </div>
+
+            <div class="modal-actions" style="margin-top: 20px;">
+              <button type="button" class="btn btn-secondary" (click)="setAuthMode('LOGIN')">Cancel</button>
+              <button type="submit" class="btn btn-primary" [disabled]="resetForm.invalid || isAuthSubmitting">
+                <span>{{ isAuthSubmitting ? 'Updating...' : 'Set New Password' }}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help & Support Modal -->
+    <div *ngIf="showHelpModal" class="modal-backdrop animate-fade-in" (click)="closeHelpModal()">
+      <div class="modal-card" (click)="$event.stopPropagation()" style="max-width: 580px;">
+        <div class="modal-header">
+          <h2 class="modal-title">CareerIQ Help &amp; Support</h2>
+          <button class="btn-close" (click)="closeHelpModal()">✕</button>
+        </div>
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px; font-size: 0.9rem; color: #cbd5e1; line-height: 1.5;">
+          <!-- Support Contact Section -->
+          <div class="glass-panel support-contact-card" style="padding: 16px 20px; border-radius: 12px; border-left: 4px solid var(--primary); background: rgba(99, 102, 241, 0.08);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+              <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--primary-light);">Platform Support &amp; Contact</span>
+              <span class="badge badge-primary font-mono" style="font-size: 0.725rem;">Developer Contact</span>
+            </div>
+            <h3 style="margin: 0 0 12px 0; font-size: 1.15rem; font-weight: 800; color: var(--text-primary);">Chanumolu Vamsi Mohan Krishna</h3>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <!-- Email link -->
+              <a href="mailto:vamsichanumolu72@gmail.com" class="support-contact-link" style="display: inline-flex; align-items: center; gap: 10px; color: var(--text-primary); text-decoration: none; font-size: 0.925rem; font-weight: 600;">
+                <span class="support-icon-wrap" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: rgba(99, 102, 241, 0.2); color: var(--primary-light);">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                    <polyline points="22,6 12,13 2,6"></polyline>
+                  </svg>
+                </span>
+                <span>vamsichanumolu72&#64;gmail.com</span>
+              </a>
+              <!-- Phone link -->
+              <a href="tel:6300565465" class="support-contact-link" style="display: inline-flex; align-items: center; gap: 10px; color: var(--text-primary); text-decoration: none; font-size: 0.925rem; font-weight: 600;">
+                <span class="support-icon-wrap" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: rgba(16, 185, 129, 0.2); color: #34d399;">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                  </svg>
+                </span>
+                <span>6300565465</span>
+              </a>
+            </div>
+          </div>
+          <div class="glass-panel" style="padding: 14px 18px; border-radius: 10px;">
+            <h4 style="margin: 0 0 6px 0; color: #818cf8;">Live Job Discovery &amp; Smart Matching</h4>
+            <p style="margin: 0;">Aggregate active vacancies from Remotive and your local PostgreSQL repository. Match any live opening directly against your uploaded resume to calculate dimensional fit, requirement gaps, and evidence verification.</p>
+          </div>
+          <div class="glass-panel" style="padding: 14px 18px; border-radius: 10px;">
+            <h4 style="margin: 0 0 6px 0; color: #34d399;">Technical Interview Preparation</h4>
+            <p style="margin: 0;">Access 149 comprehensive engineering subsections across 7 core disciplines. Study the architectural lessons, then take timed 10-question evaluation quizzes (60% passing threshold, up to 4 attempts) to achieve verified subsection mastery.</p>
+          </div>
+          <div class="glass-panel" style="padding: 14px 18px; border-radius: 10px;">
+            <h4 style="margin: 0 0 6px 0; color: #38bdf8;">Profile &amp; Personalization</h4>
+            <p style="margin: 0;">Manage your bio, LinkedIn, GitHub, and portfolio links in your Profile. Tailor themes (Dark/Light/System) and interface preferences in Personalization.</p>
+          </div>
+        </div>
+        <div class="modal-actions" style="margin-top: 18px;">
+          <button class="btn btn-secondary" (click)="closeHelpModal()">Close</button>
+        </div>
+      </div>
+    </div>
+  `,
+  styles: [`
+    :host {
+      display: block;
+    }
+
+    .navbar-wrapper {
+      position: sticky;
+      top: 12px;
+      z-index: 1000;
+      margin: 12px 24px;
+      padding: 10px 20px;
+      border-radius: var(--radius-lg);
+    }
+
+    .navbar-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .navbar-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .navbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+      transition: opacity var(--transition-fast);
+    }
+
+    .navbar-brand:hover {
+      opacity: 0.92;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background: var(--primary-gradient);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.4);
+    }
+
+    .brand-name {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-accent {
+      background: linear-gradient(135deg, #818cf8 0%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .navbar-nav {
+      display: flex;
+      align-items: center;
+    }
+
+    .nav-link-home {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: all var(--transition-fast);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid transparent;
+    }
+
+    .nav-link-home:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .nav-link-home.active {
+      color: #ffffff;
+      background: rgba(99, 102, 241, 0.15);
+      border-color: rgba(99, 102, 241, 0.35);
+    }
+
+    .home-icon {
+      stroke-width: 2.2;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .api-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--radius-full);
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: rgba(15, 23, 42, 0.6);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      user-select: none;
+    }
+
+    .api-status-pill:hover {
+      border-color: var(--border-medium);
+      transform: translateY(-1px);
+    }
+
+    .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .api-status-pill.connected {
+      border-color: rgba(16, 185, 129, 0.3);
+      background: rgba(16, 185, 129, 0.08);
+      color: #34d399;
+    }
+    .api-status-pill.connected .status-indicator {
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .api-status-pill.connecting {
+      border-color: rgba(245, 158, 11, 0.3);
+      background: rgba(245, 158, 11, 0.08);
+      color: #fbbf24;
+    }
+    .api-status-pill.connecting .status-indicator {
+      background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
+    }
+
+    .api-status-pill.disconnected {
+      border-color: rgba(244, 63, 94, 0.3);
+      background: rgba(244, 63, 94, 0.08);
+      color: #fb7185;
+    }
+    .api-status-pill.disconnected .status-indicator {
+      background: #f43f5e;
+      box-shadow: 0 0 8px #f43f5e;
+    }
+
+    .user-menu-wrapper {
+      position: relative;
+    }
+
+    .user-profile-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      color: inherit;
+      outline: none;
+    }
+
+    .user-profile-badge:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(99, 102, 241, 0.4);
+    }
+
+    .dropdown-chevron {
+      color: var(--text-muted);
+      transition: transform 0.2s ease;
+    }
+
+    .dropdown-chevron.rotated {
+      transform: rotate(180deg);
+    }
+
+    .user-dropdown-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 250px;
+      background: #0f172a;
+      border: 1px solid var(--border-medium);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      padding: 8px 0;
+    }
+
+    .dropdown-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+    }
+
+    .dropdown-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--primary-gradient);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .dropdown-user-info {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .user-full-name {
+      font-size: 0.9rem;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .user-email-text {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dropdown-divider {
+      height: 1px;
+      background: var(--border-subtle);
+      margin: 6px 0;
+    }
+
+    .dropdown-nav, .dropdown-footer {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 16px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      background: transparent;
+      border: none;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      box-sizing: border-box;
+    }
+
+    .dropdown-item:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .dropdown-item svg {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .dropdown-item:hover svg {
+      color: #818cf8;
+    }
+
+    .dropdown-item.text-danger:hover svg {
+      color: #fb7185;
+    }
+
+    .user-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--primary-gradient);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .user-name {
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      max-width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .text-danger {
+      color: #fb7185 !important;
+    }
+
+    /* Modal Backdrop: Full-viewport fixed overlay outside sticky navbar */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      background: rgba(10, 15, 29, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 999999;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 32px 16px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      box-sizing: border-box;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      margin: auto;
+      max-height: calc(100dvh - 64px);
+      display: flex;
+      flex-direction: column;
+      padding: 28px;
+      border-radius: var(--radius-xl);
+      background: #0f172a;
+      border: 1px solid var(--border-medium);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+      box-sizing: border-box;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-shrink: 0;
+    }
+
+    .modal-body {
+      overflow-y: auto;
+      overflow-x: hidden;
+      max-height: calc(100dvh - 180px);
+      padding-right: 4px;
+    }
+
+    .modal-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .modal-desc {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .tab-toggles {
+      display: flex;
+      gap: 16px;
+    }
+
+    .tab-toggle-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding-bottom: 4px;
+      border-bottom: 2px solid transparent;
+      transition: all var(--transition-fast);
+    }
+
+    .tab-toggle-btn.active {
+      color: #ffffff;
+      border-bottom-color: #6366f1;
+    }
+
+    .btn-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+
+    .auth-error-banner {
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(244, 63, 94, 0.15);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fb7185;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+      flex-shrink: 0;
+    }
+
+    .auth-notice-banner {
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      color: #818cf8;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+      flex-shrink: 0;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .flex-1 {
+      flex: 1;
+    }
+
+    .form-row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .label-with-action {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-link-action {
+      background: none;
+      border: none;
+      color: var(--primary-light);
+      font-size: 0.775rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .link-muted {
+      color: var(--text-secondary);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .link-muted:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+    }
+
+    .font-sm {
+      font-size: 0.825rem;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+
+    .form-error {
+      color: #fb7185;
+      font-size: 0.775rem;
+      margin-top: 2px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .navbar-wrapper {
+        margin: 8px 12px;
+        padding: 8px 14px;
+      }
+      .brand-name {
+        font-size: 1.15rem;
+      }
+      .api-status-pill .status-text {
+        display: none;
+      }
+      .api-status-pill {
+        padding: 6px;
+      }
+      .form-row {
+        flex-direction: column;
+      }
+    }
+  `]
+})
+export class NavbarComponent implements OnInit, OnDestroy {
+  public apiService = inject(ApiService);
+  public authService = inject(AuthService);
+  private fb = inject(FormBuilder);
+  private cdr = inject(ChangeDetectorRef);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+
+  currentUser: UserDto | null = null;
+  isUserDropdownOpen = false;
+  showHelpModal = false;
+  showAuthModal = false;
+  authMode: 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET' = 'LOGIN';
+  returnUrl = '/dashboard';
+  authError: string | null = null;
+  authNotice: string | null = null;
+  isAuthSubmitting = false;
+
+  showPassword = false;
+  showRegPassword = false;
+
+  loginForm: FormGroup = this.fb.group({
+    identifier: ['', Validators.required],
+    password: ['', Validators.required],
+    rememberMe: [false]
+  });
+
+  registerForm: FormGroup = this.fb.group({
+    fullName: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+    mobileNumber: [''],
+    password: ['', [Validators.required, Validators.minLength(6)]],
+    confirmPassword: ['', Validators.required],
+    agreeTerms: [false, Validators.requiredTrue]
+  }, { validators: passwordMatchValidator });
+
+  forgotForm: FormGroup = this.fb.group({
+    identifier: ['', Validators.required]
+  });
+
+  resetForm: FormGroup = this.fb.group({
+    token: ['', Validators.required],
+    newPassword: ['', [Validators.required, Validators.minLength(6)]],
+    confirmPassword: ['', Validators.required]
+  }, { validators: resetPasswordMatchValidator });
+
+  ngOnInit(): void {
+    this.loginForm.valueChanges.subscribe(() => {
+      if (this.authError) {
+        this.authError = null;
+        this.cdr.markForCheck();
+      }
+    });
+
+    this.authService.currentUser$.subscribe((u) => {
+      this.currentUser = u;
+      this.cdr.markForCheck();
+    });
+
+    this.authService.loadCurrentUser().subscribe({
+      next: () => this.cdr.markForCheck(),
+      error: () => this.cdr.markForCheck()
+    });
+
+    this.authService.authModalState$.subscribe((state) => {
+      if (state.open) {
+        this.authMode = state.mode;
+        this.returnUrl = state.returnUrl || this.returnUrl || '/dashboard';
+        if (state.resetToken) {
+          this.resetForm.patchValue({ token: state.resetToken });
+        }
+        this.authError = null;
+        this.authNotice = null;
+        this.showAuthModal = true;
+        this.lockBodyScroll(true);
+      } else {
+        this.showAuthModal = false;
+        this.lockBodyScroll(false);
+      }
+      this.cdr.markForCheck();
+    });
+
+    this.route.queryParams.subscribe((params) => {
+      if (params['auth'] === 'login' || params['auth'] === 'register' || params['auth'] === 'reset') {
+        const mode = params['auth'] === 'register' ? 'REGISTER' : (params['auth'] === 'reset' ? 'RESET' : 'LOGIN');
+        const ret = params['returnUrl'] || '/dashboard';
+        this.openAuthModal(mode, ret);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.lockBodyScroll(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.showAuthModal) {
+      this.closeAuthModal();
+    }
+    if (this.showHelpModal) {
+      this.closeHelpModal();
+    }
+    this.closeUserDropdown();
+  }
+
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    this.isUserDropdownOpen = false;
+  }
+
+  toggleUserDropdown(): void {
+    this.isUserDropdownOpen = !this.isUserDropdownOpen;
+  }
+
+  closeUserDropdown(): void {
+    this.isUserDropdownOpen = false;
+  }
+
+  openHelpModal(): void {
+    this.showHelpModal = true;
+    this.lockBodyScroll(true);
+    this.cdr.markForCheck();
+  }
+
+  closeHelpModal(): void {
+    this.showHelpModal = false;
+    this.lockBodyScroll(false);
+    this.cdr.markForCheck();
+  }
+
+  private lockBodyScroll(lock: boolean): void {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.style.overflow = lock ? 'hidden' : '';
+    }
+  }
+
+  refreshStatus(): void {
+    this.apiService.checkHealth().subscribe({
+      next: () => this.cdr.markForCheck(),
+      error: () => this.cdr.markForCheck()
+    });
+  }
+
+  onLaunchApp(targetUrl: string = '/dashboard'): void {
+    if (this.authService.isAuthenticated()) {
+      this.router.navigateByUrl(targetUrl);
+    } else {
+      this.openAuthModal('LOGIN', targetUrl);
+    }
+  }
+
+  openAuthModal(mode: 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET' = 'LOGIN', returnUrl: string = '/dashboard'): void {
+    this.authMode = mode;
+    this.returnUrl = returnUrl;
+    this.authError = null;
+    this.authNotice = null;
+    this.showAuthModal = true;
+    this.lockBodyScroll(true);
+    this.cdr.markForCheck();
+  }
+
+  closeAuthModal(): void {
+    this.showAuthModal = false;
+    this.authError = null;
+    this.authNotice = null;
+    this.isAuthSubmitting = false;
+    this.lockBodyScroll(false);
+    this.authService.closeAuthModal();
+    this.cdr.markForCheck();
+  }
+
+  setAuthMode(mode: 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET'): void {
+    this.authMode = mode;
+    this.authError = null;
+    this.authNotice = null;
+    this.cdr.markForCheck();
+  }
+
+  submitLogin(): void {
+    if (this.loginForm.invalid) {
+      this.loginForm.markAllAsTouched();
+      return;
+    }
+
+    this.isAuthSubmitting = true;
+    this.authError = null;
+    this.authNotice = null;
+    this.cdr.markForCheck();
+
+    const val = this.loginForm.value;
+    this.authService.login({
+      identifier: val.identifier.trim(),
+      password: val.password,
+      rememberMe: val.rememberMe
+    }).subscribe({
+      next: () => {
+        this.isAuthSubmitting = false;
+        const target = this.returnUrl || '/dashboard';
+        this.closeAuthModal();
+        this.router.navigateByUrl(target);
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isAuthSubmitting = false;
+        if (err.status === 401 || err.status === 403) {
+          this.authError = err.error?.message || 'Incorrect username/email or password. Please try again.';
+        } else {
+          this.authError = err.error?.message || 'Incorrect username/email or password. Please try again.';
+        }
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  submitRegister(): void {
+    if (this.registerForm.invalid) {
+      this.registerForm.markAllAsTouched();
+      return;
+    }
+
+    this.isAuthSubmitting = true;
+    this.authError = null;
+    this.authNotice = null;
+    this.cdr.markForCheck();
+
+    const val = this.registerForm.value;
+    this.authService.register({
+      fullName: val.fullName.trim(),
+      email: val.email.trim(),
+      mobileNumber: val.mobileNumber ? val.mobileNumber.trim() : undefined,
+      password: val.password,
+      confirmPassword: val.confirmPassword
+    }).subscribe({
+      next: () => {
+        this.isAuthSubmitting = false;
+        const target = this.returnUrl || '/dashboard';
+        this.closeAuthModal();
+        this.router.navigateByUrl(target);
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isAuthSubmitting = false;
+        this.authError = err.error?.message || err.message || 'Registration failed.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  submitForgotPassword(): void {
+    if (this.forgotForm.invalid) {
+      this.forgotForm.markAllAsTouched();
+      return;
+    }
+
+    this.isAuthSubmitting = true;
+    this.authError = null;
+    this.authNotice = null;
+    this.cdr.markForCheck();
+
+    const id = this.forgotForm.value.identifier.trim();
+    this.authService.forgotPassword({ identifier: id }).subscribe({
+      next: (res) => {
+        this.isAuthSubmitting = false;
+        this.authNotice = res.message;
+        if (res.resetToken) {
+          this.resetForm.patchValue({ token: res.resetToken });
+          this.authMode = 'RESET';
+        }
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isAuthSubmitting = false;
+        this.authError = err.error?.message || err.message || 'Failed to submit recovery request.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  submitResetPassword(): void {
+    if (this.resetForm.invalid) {
+      this.resetForm.markAllAsTouched();
+      return;
+    }
+
+    this.isAuthSubmitting = true;
+    this.authError = null;
+    this.cdr.markForCheck();
+
+    const val = this.resetForm.value;
+    this.authService.resetPassword({
+      token: val.token.trim(),
+      newPassword: val.newPassword,
+      confirmPassword: val.confirmPassword
+    }).subscribe({
+      next: (res) => {
+        this.isAuthSubmitting = false;
+        this.authMode = 'LOGIN';
+        this.authNotice = res.message || 'Password reset successfully! Please sign in.';
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isAuthSubmitting = false;
+        this.authError = err.error?.message || err.message || 'Failed to reset password.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  logout(): void {
+    this.authService.logout();
+    this.router.navigate(['/']);
+    this.cdr.markForCheck();
+  }
+
+  getInitials(name: string): string {
+    if (!name) return 'U';
+    return name
+      .split(' ')
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase()
+      .substring(0, 2);
+  }
+}

@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: careeriq-backend-test
+
+app:
+  upload:
+    dir: target/test-uploads/resumes
+    max-file-size-bytes: 5242880
+  gemini:
+    api-key: test-mock-key
+    model: gemini-3.5-flash
+    base-url: https://generativelanguage.googleapis.com

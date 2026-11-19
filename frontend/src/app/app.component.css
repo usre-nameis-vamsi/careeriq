@@ -1,0 +1,94 @@
+.app-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-deep);
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.08) 0%, transparent 40%),
+    radial-gradient(circle at 85% 85%, rgba(6, 182, 212, 0.06) 0%, transparent 40%);
+  background-attachment: fixed;
+}
+
+.content-wrapper {
+  flex: 1;
+  display: flex;
+  width: 100%;
+}
+
+.content-wrapper.with-sidebar {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 0 24px;
+  gap: 24px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.route-viewport {
+  flex: 1;
+  width: 100%;
+  min-width: 0; /* Critical: allows flex child to shrink below intrinsic content size */
+  max-width: 100%;
+  box-sizing: border-box;
+  transform: none;
+  filter: none;
+  perspective: none;
+}
+
+.app-page-container {
+  padding: 12px 0 40px;
+}
+
+.app-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(10, 14, 23, 0.8);
+  backdrop-filter: blur(12px);
+  padding: 20px 24px;
+  position: relative;
+  z-index: 10;
+}
+
+/* Modal Open: Drop footer stacking and disable pointer events while modal overlay is active */
+body.modal-open .app-footer {
+  z-index: 0 !important;
+  pointer-events: none !important;
+}
+
+.footer-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.footer-brand {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.footer-badge {
+  font-family: var(--font-mono);
+  font-size: 0.775rem;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 900px) {
+  .content-wrapper.with-sidebar {
+    padding: 0 16px;
+  }
+}

@@ -1,0 +1,1174 @@
+<div class="jobs-page" id="jobs-page-root">
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="header-titles">
+      <div class="header-badge">
+        <span class="live-dot"></span>
+        <span>Production AI Job Intelligence</span>
+      </div>
+      <h1 class="page-title">Live Job Intelligence & Smart Career Matching</h1>
+      <p class="page-subtitle">
+        Discover verified opportunities from live provider feeds, match with your uploaded resumes, and analyze employer skill demand.
+      </p>
+    </div>
+  </header>
+
+  <!-- Global Alerts -->
+  <div *ngIf="successMessage" class="alert-banner success animate-fade-in">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+      <polyline points="22 4 12 14.01 9 11.01"></polyline>
+    </svg>
+    <span>{{ successMessage }}</span>
+    <button class="btn-close" (click)="successMessage = null">✕</button>
+  </div>
+
+  <div *ngIf="errorMessage" class="alert-banner danger animate-fade-in">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+    </svg>
+    <span>{{ errorMessage }}</span>
+    <button class="btn-close" (click)="errorMessage = null">✕</button>
+  </div>
+
+  <div *ngIf="fallbackApplicationUrl" class="alert-banner info animate-fade-in" style="background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd;">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="16" x2="12" y2="12"></line>
+      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+    </svg>
+    <div style="flex: 1; margin: 0 12px;">
+      <strong>Application saved to pipeline!</strong> If the employer application portal didn't open in a new tab:
+      <a [href]="fallbackApplicationUrl" target="_blank" rel="noopener noreferrer" style="color: #60a5fa; font-weight: 600; text-decoration: underline; margin-left: 6px;">
+        Click Here to Open Employer Application Portal &rarr;
+      </a>
+    </div>
+    <button class="btn-close" (click)="fallbackApplicationUrl = null">✕</button>
+  </div>
+
+  <!-- Main Navigation Tabs -->
+  <nav class="jobs-nav-tabs">
+    <button class="nav-tab" [class.active]="activeTab === 'discovery'" (click)="setTab('discovery')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <span>Live Job Discovery</span>
+      <span class="tab-badge" *ngIf="totalResults > 0">{{ totalResults }}</span>
+    </button>
+
+    <button class="nav-tab" [class.active]="activeTab === 'matching'" (click)="setTab('matching')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+      </svg>
+      <span>AI Resume Matching</span>
+    </button>
+
+    <button class="nav-tab" [class.active]="activeTab === 'recommendations'" (click)="setTab('recommendations')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+      </svg>
+      <span>Smart Recommendations</span>
+    </button>
+
+    <button class="nav-tab" [class.active]="activeTab === 'market'" (click)="setTab('market')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="18" y1="20" x2="18" y2="10"></line>
+        <line x1="12" y1="20" x2="12" y2="4"></line>
+        <line x1="6" y1="20" x2="6" y2="14"></line>
+      </svg>
+      <span>Live Market Intelligence</span>
+    </button>
+
+    <button class="nav-tab" [class.active]="activeTab === 'saved'" (click)="setTab('saved')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+      </svg>
+      <span>Saved Jobs</span>
+      <span class="tab-badge" *ngIf="savedJobs.length > 0">{{ savedJobs.length }}</span>
+    </button>
+  </nav>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 1: LIVE JOB DISCOVERY                                                 -->
+  <!-- ========================================================================= -->
+  <section *ngIf="activeTab === 'discovery'" class="tab-content animate-fade-in">
+    <!-- Filter Toolbar -->
+    <div class="search-panel glass-panel">
+      <form class="search-form" (ngSubmit)="onSearchSubmit()">
+        <div class="form-row">
+          <div class="search-input-wrap query-field">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              [(ngModel)]="searchQuery"
+              name="searchQuery"
+              class="form-control"
+              placeholder="Search by job title, technologies, or keywords (e.g. Java, Spring Boot, DevOps)...">
+            <button *ngIf="searchQuery" type="button" class="btn-clear" (click)="searchQuery = ''">✕</button>
+          </div>
+
+          <div class="search-input-wrap location-field">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+            <input
+              type="text"
+              [(ngModel)]="searchLocation"
+              name="searchLocation"
+              class="form-control"
+              placeholder="Location (e.g. India, Bengaluru, Hyderabad, Remote)...">
+          </div>
+
+          <button type="submit" class="btn btn-primary" [disabled]="isLoadingDiscovery">
+            <span *ngIf="!isLoadingDiscovery">Search Live Jobs</span>
+            <span *ngIf="isLoadingDiscovery">Searching...</span>
+          </button>
+        </div>
+
+        <!-- Indian Tech Hubs Quick Filter Pills -->
+        <div class="indian-hubs-bar">
+          <span class="hubs-label">🇮🇳 Indian Tech Hubs:</span>
+          <div class="hubs-pills-list">
+            <button
+              *ngFor="let hub of indianTechHubs"
+              type="button"
+              class="hub-pill"
+              [class.active]="searchLocation.toLowerCase() === hub.location.toLowerCase()"
+              (click)="selectHub(hub.location)">
+              {{ hub.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <div class="filter-group">
+            <label>Work Arrangement:</label>
+            <select [(ngModel)]="searchArrangement" name="searchArrangement" class="filter-select">
+              <option value="ALL">All Arrangements</option>
+              <option value="REMOTE">Remote Only</option>
+              <option value="HYBRID">Hybrid</option>
+              <option value="ONSITE">On-site Only</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>Employment Type:</label>
+            <select [(ngModel)]="searchEmploymentType" name="searchEmploymentType" class="filter-select">
+              <option value="ALL">All Employment Types</option>
+              <option value="Full-time">Full-time</option>
+              <option value="Part-time">Part-time</option>
+              <option value="Internship">Internship</option>
+              <option value="Trainee">Trainee</option>
+              <option value="Graduate Trainee">Graduate Trainee</option>
+              <option value="Apprenticeship">Apprenticeship</option>
+              <option value="Contract">Contract / Freelance</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>Experience Level:</label>
+            <select [(ngModel)]="searchExperienceLevel" name="searchExperienceLevel" class="filter-select">
+              <option value="ALL">All Experience Levels</option>
+              <option value="Fresher">Fresher / Graduate</option>
+              <option value="Entry Level">Entry Level</option>
+              <option value="0-1">0–1 Years</option>
+              <option value="1-2">1–2 Years</option>
+              <option value="Mid-Senior">Mid-Senior</option>
+              <option value="Senior">Senior</option>
+              <option value="Lead">Lead / Architect</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>Feed Provider:</label>
+            <select [(ngModel)]="searchProvider" name="searchProvider" class="filter-select">
+              <option value="all">Aggregated (All Providers)</option>
+              <option value="remotive">Remotive Live Feed</option>
+              <option value="adzuna">Adzuna India Search{{ isProviderConfigured('adzuna') ? '' : ' (Not Configured)' }}</option>
+              <option value="local">Local Database Cache</option>
+            </select>
+          </div>
+
+          <button type="button" class="btn btn-secondary btn-sm" (click)="resetFilters()">
+            Reset Filters
+          </button>
+        </div>
+
+        <!-- Inline Warning if Adzuna Unconfigured -->
+        <div *ngIf="searchProvider === 'adzuna' && !isProviderConfigured('adzuna')" class="alert-banner warning animate-fade-in" style="margin-top: 14px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); color: #fbbf24; border-radius: var(--radius-sm); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span style="font-size: 0.85rem;"><strong>Adzuna credentials are not configured.</strong> Set <code>ADZUNA_APP_ID</code> and <code>ADZUNA_APP_KEY</code> to enable live Indian job discovery.</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="openProviderModal()" style="font-size: 0.75rem; padding: 3px 8px;">
+            Diagnostics
+          </button>
+        </div>
+      </form>
+
+      <!-- Search History Chips -->
+      <div *ngIf="searchHistory.length > 0" class="search-history-chips">
+        <span class="chips-label">Recent Searches:</span>
+        <button
+          *ngFor="let h of searchHistory"
+          class="history-chip"
+          (click)="applySearchHistory(h)"
+          [title]="'Search: ' + h.query + ' (' + h.resultsCount + ' results)'">
+          <span>{{ h.query }}</span>
+          <span class="chip-count">{{ h.resultsCount }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Results Status Bar -->
+    <div class="results-meta-bar">
+      <div class="meta-left">
+        <span class="count-highlight">{{ totalResults }}</span>
+        <span>verified positions retrieved</span>
+        <span class="meta-separator">•</span>
+        <span class="provider-cite">{{ providerAttribution }}</span>
+        <span class="live-indicator" *ngIf="isLiveFeed">
+          <span class="live-dot-small"></span>
+          <span>Verified Live</span>
+        </span>
+      </div>
+
+      <div class="meta-right">
+        <button
+          type="button"
+          class="btn-provider-status"
+          (click)="openProviderModal()"
+          title="Inspect live API connection status and diagnostics">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span>Provider Status</span>
+        </button>
+        <span *ngIf="lastVerifiedAt" class="verified-time">• Verified {{ formatRelativeTime(lastVerifiedAt) }}</span>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <app-loading-state
+      *ngIf="isLoadingDiscovery"
+      message="Retrieving verified job vacancies from live providers...">
+    </app-loading-state>
+
+    <!-- Error State -->
+    <app-error-state
+      *ngIf="discoveryError && !isLoadingDiscovery"
+      [message]="discoveryError"
+      (retry)="executeSearch(currentPage)">
+    </app-error-state>
+
+    <!-- Empty State -->
+    <app-empty-state
+      *ngIf="!isLoadingDiscovery && !discoveryError && liveJobs.length === 0"
+      title="No matching job listings found"
+      description="Try adjusting your keyword query, removing restrictive location filters, or switching feed providers."
+      actionLabel="Reset Search"
+      (action)="resetFilters()">
+    </app-empty-state>
+
+    <!-- Job Listing Grid -->
+    <div *ngIf="!isLoadingDiscovery && liveJobs.length > 0" class="job-cards-grid">
+      <article *ngFor="let job of liveJobs" class="job-card glass-panel animate-fade-in">
+        <div class="card-header">
+          <div class="employer-info">
+            <div class="company-logo-placeholder">
+              {{ job.company.charAt(0) }}
+            </div>
+            <div>
+              <h3 class="job-title" (click)="openJobModal(job)">{{ job.title }}</h3>
+              <p class="company-name">{{ job.company }}</p>
+            </div>
+          </div>
+          <button
+            class="btn-icon-save"
+            [class.saved]="isJobSaved(job)"
+            (click)="toggleSavePosting(job)"
+            [title]="isJobSaved(job) ? 'Remove bookmark' : 'Bookmark job'">
+            <svg viewBox="0 0 24 24" width="18" height="18" [attr.fill]="isJobSaved(job) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="card-badges">
+          <span class="badge" [ngClass]="getEligibilityBadgeClass(job)">
+            {{ getEligibilityBadge(job) }}
+          </span>
+          <span class="badge badge-arrangement">{{ job.workArrangement }}</span>
+          <span class="badge badge-type">{{ job.employmentType }}</span>
+          <span *ngIf="job.experienceLevel" class="badge badge-outline">{{ job.experienceLevel }}</span>
+          <span *ngIf="job.salaryRange" class="badge badge-salary font-mono">{{ job.salaryRange }}</span>
+          <span class="badge badge-location">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+            {{ job.location }}
+          </span>
+        </div>
+
+        <p class="job-excerpt">
+          {{ job.description.length > 180 ? (job.description | slice:0:180) + '…' : job.description }}
+        </p>
+
+        <!-- Required Skills Preview -->
+        <div *ngIf="job.requiredSkills.length > 0" class="card-skills-row">
+          <span *ngFor="let s of job.requiredSkills | slice:0:5" class="skill-pill">{{ s }}</span>
+          <span *ngIf="job.requiredSkills.length > 5" class="skill-more">+{{ job.requiredSkills.length - 5 }}</span>
+        </div>
+
+        <div class="card-footer">
+          <div class="card-provider-meta">
+            <span class="provider-badge">{{ job.providerName }}</span>
+            <span class="verified-time">{{ formatRelativeTime(job.lastVerifiedAt) }}</span>
+          </div>
+
+          <div class="card-actions">
+            <a *ngIf="getSafeUrl(job.applicationUrl || job.canonicalUrl)"
+               [href]="getSafeUrl(job.applicationUrl || job.canonicalUrl)"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="btn btn-ghost btn-xs external-link-btn"
+               [title]="'Open external portal: ' + (job.applicationUrl || job.canonicalUrl)">
+              Portal ↗
+            </a>
+            <button class="btn btn-secondary btn-xs" (click)="openJobModal(job)">
+              AI View
+            </button>
+            <button class="btn btn-primary btn-xs" (click)="startMatchForJob(job)">
+              Match Resume
+            </button>
+            <button class="btn btn-accent btn-xs" (click)="openApplyModal(job)">
+              Apply
+            </button>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <!-- Pagination Controls -->
+    <div *ngIf="!isLoadingDiscovery && totalPages > 1" class="pagination-bar">
+      <button class="btn btn-secondary btn-sm" [disabled]="currentPage <= 1" (click)="executeSearch(currentPage - 1)">
+        Previous
+      </button>
+      <span class="page-indicator">Page {{ currentPage }} of {{ totalPages }}</span>
+      <button class="btn btn-secondary btn-sm" [disabled]="currentPage >= totalPages" (click)="executeSearch(currentPage + 1)">
+        Next
+      </button>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 2: AI RESUME MATCHING & SKILL GAP ANALYSIS                            -->
+  <!-- ========================================================================= -->
+  <section *ngIf="activeTab === 'matching'" class="tab-content animate-fade-in">
+    <div class="matching-layout">
+      <!-- Left Config Sidebar -->
+      <aside class="matching-config glass-panel">
+        <h3 class="config-title">Match Configuration</h3>
+
+        <!-- Resume Selector -->
+        <div class="config-group">
+          <label>Target Candidate Resume:</label>
+          <select [(ngModel)]="selectedResumeId" class="form-control select-resume">
+            <option *ngFor="let r of userResumes" [ngValue]="r.id">
+              {{ r.candidateName }} — {{ r.targetRole || 'Software Engineer' }}
+            </option>
+          </select>
+          <p class="help-text">Evaluates against verified skills and experience extracted from this resume.</p>
+        </div>
+
+        <!-- Mode Toggle -->
+        <div class="mode-toggle-group">
+          <button
+            class="toggle-btn"
+            [class.active]="!isAdHocMode"
+            (click)="isAdHocMode = false">
+            Select Live Job
+          </button>
+          <button
+            class="toggle-btn"
+            [class.active]="isAdHocMode"
+            (click)="isAdHocMode = true">
+            Paste Job Description
+          </button>
+        </div>
+
+        <!-- Mode A: Selected Live Job -->
+        <div *ngIf="!isAdHocMode" class="target-job-preview">
+          <div *ngIf="matchTargetJob" class="selected-job-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span class="job-provider-tag">{{ matchTargetJob.providerName }}</span>
+              <button class="btn btn-secondary btn-xs" (click)="openJobSelectModal()">Change Job</button>
+            </div>
+            <h4 class="box-title">{{ matchTargetJob.title }}</h4>
+            <p class="box-company">{{ matchTargetJob.company }} • {{ matchTargetJob.location }}</p>
+          </div>
+          <div *ngIf="!matchTargetJob" class="select-hint" style="text-align: center; padding: 16px;">
+            <p style="margin-bottom: 12px; color: var(--color-text-secondary, #94a3b8);">
+              No job selected yet. Browse available live jobs or paste a description.
+            </p>
+            <button class="btn btn-primary btn-sm" (click)="openJobSelectModal()">
+              Browse & Select Live Job
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode B: Ad-Hoc Description -->
+        <div *ngIf="isAdHocMode" class="ad-hoc-inputs">
+          <div class="form-group">
+            <label>Job Title:</label>
+            <input type="text" [(ngModel)]="adHocTitle" class="form-control" placeholder="e.g. Senior Java Backend Developer">
+          </div>
+          <div class="form-group">
+            <label>Company:</label>
+            <input type="text" [(ngModel)]="adHocCompany" class="form-control" placeholder="e.g. Stripe">
+          </div>
+          <div class="form-group">
+            <label>Full Job Description:</label>
+            <textarea [(ngModel)]="adHocDescription" class="form-control jd-textarea" rows="6" placeholder="Paste the complete job description text here..."></textarea>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" (click)="runMatch()" [disabled]="isLoadingMatch">
+          <span *ngIf="!isLoadingMatch">Run AI Match Analysis</span>
+          <span *ngIf="isLoadingMatch">Evaluating Fit...</span>
+        </button>
+
+        <!-- Match History Quick List -->
+        <div *ngIf="matchHistory.length > 0" class="history-section">
+          <h4 class="history-title">Recent Match Audits</h4>
+          <div class="history-items">
+            <button
+              *ngFor="let h of matchHistory"
+              class="history-item-btn"
+              (click)="viewHistoricalMatch(h)">
+              <div class="h-item-title">{{ h.jobTitle }}</div>
+              <div class="h-item-meta">{{ h.companyName }} • <span [class]="getScoreBadgeClass(h.overallMatchScore)">{{ h.overallMatchScore }}%</span></div>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Match Results Display -->
+      <main class="matching-results">
+        <app-loading-state
+          *ngIf="isLoadingMatch"
+          message="Extracting requirements, auditing evidence, and computing match alignment...">
+        </app-loading-state>
+
+        <app-error-state
+          *ngIf="matchError && !isLoadingMatch"
+          [title]="'Match Evaluation Notice'"
+          [message]="matchError"
+          (retry)="runMatch()">
+        </app-error-state>
+
+        <!-- Empty Match State -->
+        <div *ngIf="!isLoadingMatch && !matchError && !matchResult" class="empty-match-splash glass-panel">
+          <div class="splash-icon">🎯</div>
+          <h3>Intelligent Resume-to-Job Matching</h3>
+          <p>
+            CareerIQ performs an evidence-based audit comparing your resume against actual employer requirements.
+            Select a target vacancy or paste an external job description to generate your match percentage, dimensional scores, and requirement gap audit.
+          </p>
+        </div>
+
+        <!-- Active Match Results -->
+        <div *ngIf="!isLoadingMatch && matchResult" class="results-container animate-fade-in">
+          <!-- Top Overall Score Card -->
+          <div class="score-hero-card glass-panel">
+            <div class="gauge-col">
+              <div class="score-circle" [ngClass]="getScoreBadgeClass(matchResult.overallMatchScore)">
+                <span class="score-number">{{ matchResult.overallMatchScore }}%</span>
+                <span class="score-label">Job Match</span>
+              </div>
+            </div>
+
+            <div class="score-meta-col">
+              <h2 class="result-job-title">{{ matchResult.jobTitle }}</h2>
+              <p class="result-company">{{ matchResult.companyName }}</p>
+              <p class="result-explanation">{{ matchResult.scoreCalculationExplanation }}</p>
+            </div>
+          </div>
+
+          <!-- Dimensional Scores Grid -->
+          <div class="dimensions-grid">
+            <div class="dimension-card glass-panel">
+              <div class="dim-header">
+                <span class="dim-title">Technical Skills</span>
+                <span class="dim-weight">Weight: 35%</span>
+              </div>
+              <div class="dim-score">{{ matchResult.skillsMatchScore }}%</div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" [style.width.%]="matchResult.skillsMatchScore"></div>
+              </div>
+            </div>
+
+            <div class="dimension-card glass-panel">
+              <div class="dim-header">
+                <span class="dim-title">Experience Relevance</span>
+                <span class="dim-weight">Weight: 25%</span>
+              </div>
+              <div class="dim-score">{{ matchResult.experienceRelevanceScore }}%</div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" [style.width.%]="matchResult.experienceRelevanceScore"></div>
+              </div>
+            </div>
+
+            <div class="dimension-card glass-panel">
+              <div class="dim-header">
+                <span class="dim-title">Keyword Alignment</span>
+                <span class="dim-weight">Weight: 20%</span>
+              </div>
+              <div class="dim-score">{{ matchResult.keywordAlignmentScore }}%</div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" [style.width.%]="matchResult.keywordAlignmentScore"></div>
+              </div>
+            </div>
+
+            <div class="dimension-card glass-panel">
+              <div class="dim-header">
+                <span class="dim-title">Education Alignment</span>
+                <span class="dim-weight">Weight: 10%</span>
+              </div>
+              <div class="dim-score">{{ matchResult.educationAlignmentScore }}%</div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" [style.width.%]="matchResult.educationAlignmentScore"></div>
+              </div>
+            </div>
+
+            <div class="dimension-card glass-panel">
+              <div class="dim-header">
+                <span class="dim-title">Mandatory Coverage</span>
+                <span class="dim-weight">Weight: 10%</span>
+              </div>
+              <div class="dim-score">{{ matchResult.mandatoryCoverageScore }}%</div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" [style.width.%]="matchResult.mandatoryCoverageScore"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Requirement-by-Requirement Audit Table -->
+          <div class="audit-section glass-panel">
+            <h3 class="section-title">Requirement-by-Requirement Evidence Audit</h3>
+            <p class="section-subtitle">
+              Every qualification is checked directly against your resume text. Missing requirements are clearly reported as "Not found in resume" rather than declaring you unqualified.
+            </p>
+
+            <div class="table-responsive">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>Requirement</th>
+                    <th>Type</th>
+                    <th>Match Status</th>
+                    <th>Supporting Evidence</th>
+                    <th>Recommended Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let req of matchResult.requirements">
+                    <td class="req-name">{{ req.requirement }}</td>
+                    <td>
+                      <span class="badge" [ngClass]="req.requirementType === 'MANDATORY' ? 'badge-danger' : 'badge-info'">
+                        {{ req.requirementType }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="status-badge" [ngClass]="req.matchStatus === 'MATCHED' ? 'status-matched' : 'status-missing'">
+                        {{ req.matchStatus === 'MATCHED' ? 'MATCHED' : 'NOT FOUND IN RESUME' }}
+                      </span>
+                    </td>
+                    <td class="evidence-cell">
+                      <span class="evidence-quote">{{ req.supportingEvidence }}</span>
+                    </td>
+                    <td class="action-cell">
+                      <span class="action-tip">{{ req.recommendedAction }}</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Actionable Recommendations Card -->
+          <div *ngIf="matchResult.learningRecommendations.length > 0" class="recommendations-box glass-panel">
+            <h3 class="box-heading">Key Skill Alignment Steps</h3>
+            <ul class="rec-list">
+              <li *ngFor="let rec of matchResult.learningRecommendations">{{ rec }}</li>
+            </ul>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 3: SMART RECOMMENDATIONS                                              -->
+  <!-- ========================================================================= -->
+  <section *ngIf="activeTab === 'recommendations'" class="tab-content animate-fade-in">
+    <div class="recs-toolbar glass-panel">
+      <div class="recs-toolbar-left">
+        <h2>Personalized Opportunities for Your Profile</h2>
+        <p>Ranked by skills alignment with your selected resume.</p>
+      </div>
+      <div class="recs-toolbar-right">
+        <label>Active Resume:</label>
+        <select [(ngModel)]="selectedResumeId" (ngModelChange)="loadRecommendations()" class="form-control select-resume">
+          <option *ngFor="let r of userResumes" [value]="r.id">
+            {{ r.candidateName }} — {{ r.targetRole || 'Software Engineer' }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <app-loading-state
+      *ngIf="isLoadingRecommendations"
+      message="Analyzing live market vacancies against your verified candidate skills...">
+    </app-loading-state>
+
+    <app-error-state
+      *ngIf="recommendationsError && !isLoadingRecommendations"
+      [message]="recommendationsError"
+      (retry)="loadRecommendations()">
+    </app-error-state>
+
+    <div *ngIf="!isLoadingRecommendations && recommendations.length > 0" class="recommendations-grid">
+      <article *ngFor="let rec of recommendations" class="rec-card glass-panel animate-fade-in">
+        <div class="rec-card-header">
+          <div class="rec-title-wrap">
+            <span class="badge" [ngClass]="getRecommendationBadgeClass(rec.category)">
+              {{ rec.matchPercentage }}% • {{ rec.category.replace('_', ' ') }}
+            </span>
+            <span class="priority-badge" [class.priority-high]="rec.applicationPriority === 'HIGH'">
+              Priority: {{ rec.applicationPriority }}
+            </span>
+          </div>
+
+          <h3 class="rec-job-title">{{ rec.title }}</h3>
+          <p class="rec-company">{{ rec.company }} • {{ rec.location }} ({{ rec.workArrangement }})</p>
+        </div>
+
+        <div class="rec-reason-box">
+          <strong>Why recommended:</strong>
+          <p>{{ rec.recommendationReason }}</p>
+        </div>
+
+        <!-- Matching Skills -->
+        <div *ngIf="rec.matchingSkills.length > 0" class="skills-block">
+          <span class="skills-label">Matching Skills:</span>
+          <div class="skills-wrap">
+            <span *ngFor="let s of rec.matchingSkills" class="skill-pill match-pill">✓ {{ s }}</span>
+          </div>
+        </div>
+
+        <!-- Missing Skills -->
+        <div *ngIf="rec.criticalMissingSkills.length > 0" class="skills-block">
+          <span class="skills-label">Skills to Address:</span>
+          <div class="skills-wrap">
+            <span *ngFor="let s of rec.criticalMissingSkills" class="skill-pill gap-pill">? {{ s }}</span>
+          </div>
+        </div>
+
+        <div class="rec-footer">
+          <span class="rec-provider">Source: {{ rec.providerName }}</span>
+          <div class="rec-actions">
+            <button class="btn btn-secondary btn-xs" (click)="startMatchForRecommendation(rec)">
+              Match Resume
+            </button>
+            <a *ngIf="getSafeUrl(rec.applicationUrl)" [href]="getSafeUrl(rec.applicationUrl)" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">
+              View & Apply
+            </a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 4: LIVE MARKET INTELLIGENCE                                           -->
+  <!-- ========================================================================= -->
+  <section *ngIf="activeTab === 'market'" class="tab-content animate-fade-in">
+    <app-loading-state
+      *ngIf="isLoadingMarket"
+      message="Aggregating live employer skill demand from verified providers...">
+    </app-loading-state>
+
+    <app-error-state
+      *ngIf="marketError && !isLoadingMarket"
+      [message]="marketError"
+      (retry)="loadMarketIntelligence()">
+    </app-error-state>
+
+    <div *ngIf="!isLoadingMarket && marketOverview" class="market-dashboard">
+      <!-- Overview Banner -->
+      <div class="market-hero glass-panel">
+        <div class="hero-left">
+          <h2>Observed Employer Skill Demand</h2>
+          <p class="hero-sub">
+            Real-time frequency analysis of technologies and requirements across currently open vacancies.
+          </p>
+          <div class="hero-stats">
+            <div class="stat-box">
+              <span class="stat-num">{{ marketOverview.sampleSize }}</span>
+              <span class="stat-desc">Live Vacancies Analyzed</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num">{{ marketOverview.remotePercentage }}%</span>
+              <span class="stat-desc">Remote-Eligible Positions</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num">{{ marketOverview.providerSources[0] || 'Remotive' }}</span>
+              <span class="stat-desc">Primary Feed Source</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-right">
+          <div class="disclaimer-callout">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <div>
+              <strong>Data Authenticity Notice:</strong>
+              <p>{{ marketOverview.disclaimer }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categories Grid -->
+      <div class="market-categories-grid">
+        <!-- Programming Languages -->
+        <div class="cat-panel glass-panel">
+          <h3 class="cat-title">Top Programming Languages</h3>
+          <div class="demand-items">
+            <div *ngFor="let item of marketOverview.topLanguages" class="demand-item">
+              <div class="item-info">
+                <span class="item-name">{{ item.skillName }}</span>
+                <span class="item-pct">{{ item.percentage }}%</span>
+              </div>
+              <div class="demand-bar-bg">
+                <div class="demand-bar-fill bar-purple" [style.width.%]="item.percentage"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Frameworks -->
+        <div class="cat-panel glass-panel">
+          <h3 class="cat-title">Top Frameworks & Web Tech</h3>
+          <div class="demand-items">
+            <div *ngFor="let item of marketOverview.topFrameworks" class="demand-item">
+              <div class="item-info">
+                <span class="item-name">{{ item.skillName }}</span>
+                <span class="item-pct">{{ item.percentage }}%</span>
+              </div>
+              <div class="demand-bar-bg">
+                <div class="demand-bar-fill bar-blue" [style.width.%]="item.percentage"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cloud & DevOps -->
+        <div class="cat-panel glass-panel">
+          <h3 class="cat-title">Top Cloud & DevOps Tools</h3>
+          <div class="demand-items">
+            <div *ngFor="let item of marketOverview.topCloudTools" class="demand-item">
+              <div class="item-info">
+                <span class="item-name">{{ item.skillName }}</span>
+                <span class="item-pct">{{ item.percentage }}%</span>
+              </div>
+              <div class="demand-bar-bg">
+                <div class="demand-bar-fill bar-cyan" [style.width.%]="item.percentage"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Databases -->
+        <div class="cat-panel glass-panel">
+          <h3 class="cat-title">Top Databases & Caching</h3>
+          <div class="demand-items">
+            <div *ngFor="let item of marketOverview.topDatabases" class="demand-item">
+              <div class="item-info">
+                <span class="item-name">{{ item.skillName }}</span>
+                <span class="item-pct">{{ item.percentage }}%</span>
+              </div>
+              <div class="demand-bar-bg">
+                <div class="demand-bar-fill bar-emerald" [style.width.%]="item.percentage"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 5: SAVED JOBS                                                         -->
+  <!-- ========================================================================= -->
+  <section *ngIf="activeTab === 'saved'" class="tab-content animate-fade-in">
+    <div class="saved-header glass-panel">
+      <div>
+        <h2>Bookmarked Opportunities</h2>
+        <p>Positions you have saved for tracking, resume tailoring, and interview preparation.</p>
+      </div>
+    </div>
+
+    <app-loading-state
+      *ngIf="isLoadingSaved"
+      message="Loading your saved jobs...">
+    </app-loading-state>
+
+    <app-empty-state
+      *ngIf="!isLoadingSaved && savedJobs.length === 0"
+      title="No saved jobs yet"
+      description="Browse the Live Job Discovery feed and bookmark positions you wish to apply to or track."
+      actionLabel="Explore Live Jobs"
+      (action)="setTab('discovery')">
+    </app-empty-state>
+
+    <div *ngIf="!isLoadingSaved && savedJobs.length > 0" class="job-cards-grid">
+      <article *ngFor="let job of savedJobs" class="job-card glass-panel">
+        <div class="card-header">
+          <div class="employer-info">
+            <div class="company-logo-placeholder">{{ job.company.charAt(0) }}</div>
+            <div>
+              <h3 class="job-title">{{ job.title }}</h3>
+              <p class="company-name">{{ job.company }}</p>
+            </div>
+          </div>
+          <button class="btn-icon-save saved" (click)="toggleSaveSavedJob(job)" title="Remove bookmark">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" stroke-width="2">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="card-badges">
+          <span class="badge" [ngClass]="getEligibilityBadgeClass(job)">
+            {{ getEligibilityBadge(job) }}
+          </span>
+          <span class="badge badge-arrangement">{{ job.workArrangement || 'REMOTE' }}</span>
+          <span class="badge badge-type">{{ job.employmentType || 'Full-time' }}</span>
+          <span *ngIf="job.experienceLevel" class="badge badge-outline">{{ job.experienceLevel }}</span>
+          <span *ngIf="job.salaryRange" class="badge badge-salary font-mono">{{ job.salaryRange }}</span>
+          <span *ngIf="job.location" class="badge badge-location">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+            {{ job.location }}
+          </span>
+        </div>
+
+        <p class="job-excerpt">
+          {{ job.description.length > 180 ? (job.description | slice:0:180) + '…' : job.description }}
+        </p>
+
+        <div class="card-footer">
+          <span class="verified-time">Saved in PostgreSQL</span>
+          <div class="card-actions">
+            <a *ngIf="getSafeUrl(job.applicationUrl || job.canonicalUrl)"
+               [href]="getSafeUrl(job.applicationUrl || job.canonicalUrl)"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="btn btn-ghost btn-xs external-link-btn"
+               [title]="'Open external portal: ' + (job.applicationUrl || job.canonicalUrl)">
+              Portal ↗
+            </a>
+            <button class="btn btn-primary btn-xs" (click)="startMatchForSavedJob(job)">
+              Match Resume
+            </button>
+            <button class="btn btn-accent btn-xs" (click)="openApplyModalForSavedJob(job)">
+              Apply
+            </button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 1: JOB DETAILS & AI INTELLIGENCE                                    -->
+  <!-- ========================================================================= -->
+  <div *ngIf="showJobModal && selectedJob" class="modal-backdrop" (click)="closeJobModal()">
+    <div class="modal-dialog modal-lg glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span class="modal-tag">{{ selectedJob.providerName }} Verified</span>
+          <h2 class="modal-title">{{ selectedJob.title }}</h2>
+          <p class="modal-subtitle">{{ selectedJob.company }} • {{ selectedJob.location }}</p>
+        </div>
+        <button class="btn-close" (click)="closeJobModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- AI Requirements Breakdown -->
+        <div *ngIf="isLoadingAiParse" class="ai-parse-loader">
+          <div class="spinner"></div>
+          <span>Gemini AI extracting structured requirements, mandatory skills, and responsibilities...</span>
+        </div>
+
+        <div *ngIf="parsedJd && !isLoadingAiParse" class="parsed-requirements-section">
+          <div class="req-block">
+            <h4>Mandatory Qualifications</h4>
+            <div class="pills-wrap">
+              <span *ngFor="let s of parsedJd.requiredSkills" class="skill-pill pill-mandatory">{{ s }}</span>
+            </div>
+          </div>
+
+          <div *ngIf="parsedJd.preferredSkills.length > 0" class="req-block">
+            <h4>Preferred & Nice-To-Have Skills</h4>
+            <div class="pills-wrap">
+              <span *ngFor="let s of parsedJd.preferredSkills" class="skill-pill pill-preferred">{{ s }}</span>
+            </div>
+          </div>
+
+          <div *ngIf="parsedJd.responsibilities.length > 0" class="req-block">
+            <h4>Key Responsibilities</h4>
+            <ul class="modal-list">
+              <li *ngFor="let r of parsedJd.responsibilities">{{ r }}</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Raw Full Description -->
+        <div class="full-jd-section">
+          <h4>Full Vacancy Description</h4>
+          <div class="jd-content">{{ selectedJob.description }}</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeJobModal()">Close</button>
+        <button class="btn btn-primary" (click)="startMatchForJob(selectedJob); closeJobModal()">
+          Match with My Resume
+        </button>
+        <button class="btn btn-accent" (click)="openApplyModal(selectedJob); closeJobModal()">
+          Track Application
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 2: TRACK APPLICATION                                                -->
+  <!-- ========================================================================= -->
+  <div *ngIf="showApplyModal && applyTargetJob" class="modal-backdrop" (click)="closeApplyModal()">
+    <div class="modal-dialog glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Track Job Application</h2>
+          <p class="modal-subtitle">{{ applyTargetJob.title }} at {{ applyTargetJob.company }}</p>
+        </div>
+        <button class="btn-close" (click)="closeApplyModal()" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="destination-preview-box" *ngIf="getSafeUrl(applyTargetJob.applicationUrl || applyTargetJob.canonicalUrl)">
+          <div class="dest-preview-header">
+            <span class="dest-badge">Verified Portal Destination</span>
+            <span class="dest-host">{{ applyTargetJob.providerName }} Feed</span>
+          </div>
+          <a
+            [href]="getSafeUrl(applyTargetJob.applicationUrl || applyTargetJob.canonicalUrl)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="dest-url-link">
+            <span>{{ getSafeUrl(applyTargetJob.applicationUrl || applyTargetJob.canonicalUrl) }}</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </a>
+        </div>
+
+        <div class="destination-unavailable-box" *ngIf="!getSafeUrl(applyTargetJob.applicationUrl || applyTargetJob.canonicalUrl)">
+          <div class="dest-unavailable-header">
+            <span class="dest-unavailable-icon">ℹ️</span>
+            <span class="dest-unavailable-title">Direct External Portal Link Unavailable</span>
+          </div>
+          <p class="dest-unavailable-desc">
+            This job listing does not supply a verified direct external employer portal URL. You can still save this application to track your interview and pipeline progress internally.
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label>Attach Resume:</label>
+          <select [(ngModel)]="selectedResumeId" class="form-control">
+            <option [ngValue]="null" *ngIf="!userResumes || userResumes.length === 0">No resumes uploaded yet (optional)</option>
+            <option [ngValue]="null" *ngIf="userResumes && userResumes.length > 0">Select a resume (optional)</option>
+            <option *ngFor="let r of userResumes" [ngValue]="r.id">{{ r.candidateName }} ({{ r.targetRole }})</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Expected Compensation:</label>
+          <input type="text" [(ngModel)]="applyExpectedSalary" class="form-control" placeholder="e.g. ₹25 LPA or $140,000 / year">
+        </div>
+
+        <div class="form-group">
+          <label>Application Notes:</label>
+          <textarea [(ngModel)]="applyNotes" class="form-control" rows="3"></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeApplyModal()">Cancel</button>
+        <button class="btn btn-primary" (click)="submitApplication()" [disabled]="isApplying">
+          <span *ngIf="!isApplying">
+            {{ getSafeUrl(applyTargetJob.applicationUrl || applyTargetJob.canonicalUrl) ? 'Save & Open Portal' : 'Save Application' }}
+          </span>
+          <span *ngIf="isApplying">Tracking...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 3: PROVIDER DIAGNOSTICS                                             -->
+  <!-- ========================================================================= -->
+  <div *ngIf="showProviderModal" class="modal-backdrop" (click)="closeProviderModal()">
+    <div class="modal-dialog glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Job Provider Diagnostics</h2>
+          <p class="modal-subtitle">Multi-provider architecture and connection status</p>
+        </div>
+        <button class="btn-close" (click)="closeProviderModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div *ngFor="let p of providerStatuses" class="provider-diag-card">
+          <div class="diag-header">
+            <h4>{{ p.providerName }}</h4>
+            <div class="diag-header-badges">
+              <span *ngIf="p.httpStatus" class="badge" [ngClass]="p.httpStatus === 200 ? 'badge-success' : 'badge-danger'">
+                HTTP {{ p.httpStatus }}
+              </span>
+              <span class="badge" [ngClass]="p.status === 'AVAILABLE' ? 'badge-success' : (p.status === 'NOT_CONFIGURED' ? 'badge-warning' : 'badge-danger')">
+                {{ p.status }}
+              </span>
+            </div>
+          </div>
+          <p class="diag-msg">{{ p.message }}</p>
+          <div class="diag-meta-grid">
+            <div *ngIf="p.errorCategory && p.errorCategory !== 'NONE'" class="diag-stat">
+              <span class="diag-label">Error Category:</span>
+              <span class="diag-val diag-val-error">{{ p.errorCategory }}</span>
+            </div>
+            <div *ngIf="p.lastSuccessfulConnection" class="diag-stat">
+              <span class="diag-label">Last Successful Connect:</span>
+              <span class="diag-val">{{ formatRelativeTime(p.lastSuccessfulConnection) }}</span>
+            </div>
+            <div *ngIf="p.lastFailureTime" class="diag-stat">
+              <span class="diag-label">Last Failure:</span>
+              <span class="diag-val diag-val-error">{{ formatRelativeTime(p.lastFailureTime) }}</span>
+            </div>
+            <div class="diag-stat">
+              <span class="diag-label">Last Check:</span>
+              <span class="diag-val">{{ formatRelativeTime(p.lastCheckedAt) }}</span>
+            </div>
+          </div>
+          <div *ngIf="p.missingCredentials && p.missingCredentials.length > 0" class="diag-missing">
+            <strong>Missing credentials:</strong>
+            <code>{{ p.missingCredentials.join(', ') }}</code>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeProviderModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 4: SELECT LIVE JOB FOR RESUME MATCHING                              -->
+  <!-- ========================================================================= -->
+  <div *ngIf="showJobSelectModal" class="modal-backdrop" (click)="closeJobSelectModal()">
+    <div class="modal-dialog modal-lg glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Select Live Job for Resume Match</h2>
+          <p class="modal-subtitle">Choose an active position to evaluate against your candidate profile</p>
+        </div>
+        <button class="btn-close" (click)="closeJobSelectModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="overflow-y: auto; flex: 1;">
+        <div style="margin-bottom: 16px;">
+          <input
+            type="text"
+            [(ngModel)]="jobSelectSearchQuery"
+            class="form-control"
+            placeholder="Search by job title, company, location or skill keyword...">
+        </div>
+
+        <div *ngIf="filteredModalJobs.length === 0" style="text-align: center; padding: 32px 16px; color: var(--color-text-secondary, #94a3b8);">
+          <p>No active vacancies match your query.</p>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div
+            *ngFor="let j of filteredModalJobs"
+            class="glass-panel"
+            style="padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);">
+            <div style="flex: 1; margin-right: 16px;">
+              <h4 style="margin: 0 0 4px 0; font-size: 1rem; color: #f8fafc;">{{ j.title }}</h4>
+              <p style="margin: 0 0 8px 0; font-size: 0.85rem; color: #94a3b8;">
+                <strong style="color: #cbd5e1;">{{ j.company }}</strong> • {{ j.location }}
+                <span *ngIf="j.workArrangement" style="margin-left: 6px; padding: 2px 6px; background: rgba(59, 130, 246, 0.15); border-radius: 4px; font-size: 0.75rem; color: #60a5fa;">{{ j.workArrangement }}</span>
+              </p>
+              <div *ngIf="j.requiredSkills && j.requiredSkills.length > 0" style="display: flex; flex-wrap: wrap; gap: 4px;">
+                <span *ngFor="let s of j.requiredSkills | slice:0:4" style="font-size: 0.7rem; padding: 2px 6px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; color: #cbd5e1;">
+                  {{ s }}
+                </span>
+                <span *ngIf="j.requiredSkills.length > 4" style="font-size: 0.7rem; color: #94a3b8;">
+                  +{{ j.requiredSkills.length - 4 }}
+                </span>
+              </div>
+            </div>
+            <div>
+              <button class="btn btn-primary btn-sm" (click)="selectJobForMatch(j)">
+                Select for Match
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeJobSelectModal()">Cancel</button>
+      </div>
+    </div>
+  </div>

@@ -1,0 +1,1136 @@
+<div class="resumes-page" id="resumes-page-root">
+  <!-- Page Header -->
+  <header class="page-header">
+    <div>
+      <h1 class="page-title">Resume Intelligence</h1>
+      <p class="page-subtitle">Production-grade AI extraction, evidence-based ATS scoring, and real-time job optimization.</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-secondary btn-sm" (click)="loadResumes()" title="Refresh list">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <polyline points="1 20 1 14 7 14"></polyline>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+        </svg>
+        <span>Refresh</span>
+      </button>
+      <button class="btn btn-primary" (click)="openCreateModal()" id="upload-resume-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span>Register & Upload Resume</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Feedback Notifications -->
+  <div *ngIf="successMessage" class="alert-banner success animate-fade-in">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+      <polyline points="22 4 12 14.01 9 11.01"></polyline>
+    </svg>
+    <span>{{ successMessage }}</span>
+    <button class="btn-close" (click)="successMessage = null">✕</button>
+  </div>
+
+  <div *ngIf="errorMessage" class="alert-banner danger animate-fade-in">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"></circle>
+      <line x1="12" y1="8" x2="12" y2="12"></line>
+      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+    </svg>
+    <span>{{ errorMessage }}</span>
+    <button class="btn-close" (click)="errorMessage = null">✕</button>
+  </div>
+
+  <!-- Controls & Filter Bar -->
+  <div class="controls-bar glass-panel" *ngIf="!isLoading && resumes.length > 0 || searchQuery || statusFilter">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input
+        type="text"
+        class="search-input"
+        placeholder="Search by title, candidate name, or target role..."
+        [(ngModel)]="searchQuery"
+        (ngModelChange)="onFilterChanged()">
+      <button *ngIf="searchQuery" class="clear-search-btn" (click)="searchQuery = ''; onFilterChanged()">✕</button>
+    </div>
+
+    <div class="filter-actions">
+      <label class="filter-label" for="status-filter">Status:</label>
+      <select id="status-filter" class="form-control status-select" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChanged()">
+        <option value="">All Statuses</option>
+        <option value="COMPLETED">Completed</option>
+        <option value="PENDING">Pending</option>
+        <option value="FAILED">Failed</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-wrap">
+    <app-loading-state message="Loading resumes from PostgreSQL database..."></app-loading-state>
+  </div>
+
+  <!-- Error State -->
+  <div *ngIf="loadError && !isLoading" class="error-wrap">
+    <app-error-state
+      title="Could Not Load Resumes"
+      [message]="loadError"
+      actionLabel="Retry Loading"
+      (retryClicked)="loadResumes()">
+    </app-error-state>
+  </div>
+
+  <!-- Empty State -->
+  <div *ngIf="!isLoading && !loadError && resumes.length === 0 && !searchQuery && !statusFilter" class="empty-wrap">
+    <app-empty-state
+      id="resumes-empty-state"
+      title="No Resumes Saved Yet"
+      description="Register your candidate profile and upload a PDF or DOCX resume to start evidence-based ATS analysis."
+      actionLabel="Register First Resume"
+      (actionClicked)="openCreateModal()">
+    </app-empty-state>
+  </div>
+
+  <!-- Empty Filter State -->
+  <div *ngIf="!isLoading && !loadError && resumes.length === 0 && (searchQuery || statusFilter)" class="empty-wrap">
+    <app-empty-state
+      id="resumes-no-match-state"
+      title="No Matching Resumes"
+      description="No resume matches your current search or status filter. Try clearing your search parameters."
+      actionLabel="Clear Filters"
+      (actionClicked)="clearFilters()">
+    </app-empty-state>
+  </div>
+
+  <!-- Resumes Library Cards Grid -->
+  <div *ngIf="!isLoading && !loadError && resumes.length > 0" class="resumes-grid">
+    <div *ngFor="let resume of resumes" class="resume-card glass-panel" [id]="'resume-card-' + resume.id">
+      <!-- Card Header -->
+      <div class="resume-card-header">
+        <div class="card-title-group">
+          <h3 class="resume-title">{{ resume.title }}</h3>
+          <p class="resume-candidate">{{ resume.candidateName }}</p>
+          <p class="resume-role">{{ resume.targetRole }}</p>
+        </div>
+        <div class="card-badges">
+          <span class="badge" [ngClass]="getStatusBadgeClass(resume.extractionStatus)">
+            <span class="status-indicator-dot"></span>
+            {{ resume.extractionStatus }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Skills Badges -->
+      <div class="skills-section">
+        <span class="skills-label">Skills:</span>
+        <div class="skills-tags">
+          <span *ngFor="let skill of getSkillsArray(resume.skills)" class="skill-tag">
+            {{ skill }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Metadata Summary Row -->
+      <div class="meta-row">
+        <div class="meta-item">
+          <span class="meta-label">Experience</span>
+          <span class="meta-value">{{ resume.experienceYears }} {{ resume.experienceYears === 1 ? 'Year' : 'Years' }}</span>
+        </div>
+        <div class="meta-item" *ngIf="resume.education">
+          <span class="meta-label">Education</span>
+          <span class="meta-value text-truncate" [title]="resume.education">{{ resume.education }}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Document</span>
+          <span class="meta-value">
+            <span *ngIf="resume.hasFile" class="file-tag" [class.pdf]="isPdf(resume.fileOriginalName)" [class.docx]="isDocx(resume.fileOriginalName)">
+              {{ getFileBadgeText(resume) }}
+            </span>
+            <span *ngIf="!resume.hasFile" class="text-muted">No document</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Prominent AI Intelligence Launch Banner -->
+      <div class="ai-launch-banner" (click)="openIntelligenceWorkspace(resume)">
+        <div class="ai-launch-content">
+          <div class="ai-icon-pulse">⚡</div>
+          <div>
+            <span class="ai-launch-title">AI Resume Intelligence & ATS</span>
+            <span class="ai-launch-desc">Run real-time analysis, skill gap, & STAR rewrites</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-gradient-sm">
+          <span>Open Workspace →</span>
+        </button>
+      </div>
+
+      <!-- Card Actions Footer -->
+      <div class="resume-footer">
+        <span class="updated-time">Added: {{ formatDate(resume.createdAt) }}</span>
+        <div class="card-btn-group">
+          <button class="btn btn-ghost btn-sm" (click)="openDetailModal(resume.id)" title="View Details and Extracted Text">
+            <span>View</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" (click)="openEditModal(resume)" title="Edit Metadata">
+            <span>Edit</span>
+          </button>
+          <button *ngIf="resume.hasFile" class="btn btn-secondary btn-sm" (click)="downloadFile(resume)" title="Download original document">
+            <span>Download</span>
+          </button>
+          <button *ngIf="!resume.hasFile" class="btn btn-outline-primary btn-sm" (click)="openUploadOnlyModal(resume)" title="Attach document">
+            <span>Attach File</span>
+          </button>
+          <button class="btn btn-ghost btn-sm delete-btn" (click)="confirmDelete(resume)" title="Delete Resume">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: Full AI Resume Intelligence & ATS Workspace (Phase 4.2)            -->
+  <!-- ========================================================================= -->
+  <div *ngIf="selectedIntelligenceResume" class="modal-backdrop" id="ai-workspace-modal" (click)="closeIntelligenceWorkspace()">
+    <div class="modal-card intelligence-modal-card glass-panel" (click)="$event.stopPropagation()">
+      <!-- Intelligence Workspace Header -->
+      <div class="intelligence-header">
+        <div class="intel-header-info">
+          <div class="gemini-badge-glow">
+            <span>Google Gemini Powered</span>
+          </div>
+          <h2 class="workspace-title">{{ selectedIntelligenceResume.title }}</h2>
+          <p class="workspace-subtitle">
+            Candidate: <strong>{{ selectedIntelligenceResume.candidateName }}</strong> ·
+            Target Role: <strong>{{ selectedIntelligenceResume.targetRole }}</strong>
+          </p>
+        </div>
+        <div class="intel-header-actions">
+          <button
+            class="btn btn-gradient"
+            (click)="runFullAnalysis('GENERAL')"
+            [disabled]="isRunningAnalysis">
+            <span class="spinner-small" *ngIf="isRunningAnalysis"></span>
+            <span>{{ isRunningAnalysis ? 'Analyzing with AI...' : 'Run Full AI Analysis' }}</span>
+          </button>
+          <button class="btn-close" (click)="closeIntelligenceWorkspace()">✕</button>
+        </div>
+      </div>
+
+      <!-- Real-Time Progress Stepper (Visible during or after analysis) -->
+      <div *ngIf="isRunningAnalysis || analysisProgressStep > 0" class="stepper-wrap animate-fade-in">
+        <div class="stepper-steps">
+          <div class="step-item" [class.active]="analysisProgressStep >= 1" [class.done]="analysisProgressStep > 1">
+            <span class="step-num">1</span>
+            <span class="step-text">Document Normalization</span>
+          </div>
+          <div class="step-item" [class.active]="analysisProgressStep >= 2" [class.done]="analysisProgressStep > 2">
+            <span class="step-num">2</span>
+            <span class="step-text">Evidence & Skills</span>
+          </div>
+          <div class="step-item" [class.active]="analysisProgressStep >= 3" [class.done]="analysisProgressStep > 3">
+            <span class="step-num">3</span>
+            <span class="step-text">Gemini Intelligence</span>
+          </div>
+          <div class="step-item" [class.active]="analysisProgressStep >= 4" [class.done]="analysisProgressStep >= 4">
+            <span class="step-num">4</span>
+            <span class="step-text">ATS Score Calculation</span>
+          </div>
+        </div>
+        <div class="stepper-msg" *ngIf="isRunningAnalysis">
+          <span class="status-indicator-dot checking"></span>
+          <span>{{ analysisProgressMessage }}</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="workspace-tabs-nav">
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeIntelligenceTab === 'ats'"
+          (click)="activeIntelligenceTab = 'ats'">
+          📊 ATS Compatibility Estimate
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeIntelligenceTab === 'skills'"
+          (click)="activeIntelligenceTab = 'skills'">
+          🔍 Skills & Structure
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeIntelligenceTab === 'matching'"
+          (click)="activeIntelligenceTab = 'matching'; executeJobMatch()">
+          🎯 Job Matching & Skill Gaps
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeIntelligenceTab === 'optimization'"
+          (click)="activeIntelligenceTab = 'optimization'">
+          ✍️ AI Bullet Optimization (STAR)
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeIntelligenceTab === 'history'"
+          (click)="activeIntelligenceTab = 'history'; loadAnalysisHistory()">
+          📜 Analysis History
+        </button>
+      </div>
+
+      <!-- Tab Body Scrollable Container -->
+      <div class="workspace-body">
+        <!-- =================================================================== -->
+        <!-- TAB 1: ATS Compatibility Estimate                                  -->
+        <!-- =================================================================== -->
+        <div *ngIf="activeIntelligenceTab === 'ats'" class="tab-pane animate-fade-in">
+          <!-- Hero ATS Gauge Banner -->
+          <div class="ats-hero-card">
+            <div class="ats-hero-left">
+              <div class="ats-circle-gauge" [ngClass]="getAtsRatingClass(activeScore)">
+                <span class="ats-score-num">{{ activeScore !== null ? activeScore : '--' }}</span>
+                <span class="ats-score-denom">/ 100</span>
+              </div>
+              <div class="ats-hero-meta">
+                <span class="ats-compat-badge" [ngClass]="getAtsRatingClass(activeScore)">
+                  {{ getAtsRatingLabel(activeScore) }}
+                </span>
+                <h3 class="ats-hero-title">CareerIQ ATS Compatibility Estimate</h3>
+                <p class="ats-disclaimer">
+                  <em>Notice:</em> This is an estimated heuristic assessment across 6 core criteria. Actual ATS behavior varies by employer, parsing vendor, and recruitment platform.
+                </p>
+              </div>
+            </div>
+            <div class="ats-hero-right" *ngIf="activeScore === null">
+              <p class="no-analysis-hint">No AI analysis has been run on this resume yet.</p>
+              <button class="btn btn-primary" (click)="runFullAnalysis('GENERAL')" [disabled]="isRunningAnalysis">
+                Run First Analysis Now
+              </button>
+            </div>
+          </div>
+
+          <!-- 6 Dimensions Weighted Breakdown Cards -->
+          <div class="dimensions-header" *ngIf="activeBreakdown">
+            <h4 class="dimensions-section-title">Transparent Heuristic Dimension Breakdown (Total: 100%)</h4>
+          </div>
+
+          <div class="dimensions-grid" *ngIf="activeBreakdown as breakdown">
+            <div *ngFor="let dim of breakdown.dimensions" class="dimension-card">
+              <div class="dim-card-header">
+                <span class="dim-name">{{ dim.dimensionName }}</span>
+                <span class="dim-weight-tag">{{ (dim.weight * 100) | number:'1.0-0' }}% Weight</span>
+              </div>
+
+              <div class="dim-score-row">
+                <div class="dim-bar-track">
+                  <div class="dim-bar-fill" [style.width.%]="dim.score" [ngClass]="getAtsRatingClass(dim.score)"></div>
+                </div>
+                <span class="dim-score-val font-mono">{{ dim.score }}%</span>
+                <span class="dim-points-tag font-mono">+{{ dim.pointsEarned }} pts</span>
+              </div>
+
+              <p class="dim-explanation">{{ dim.explanation }}</p>
+
+              <div class="dim-evidence" *ngIf="dim.evidenceUsed && dim.evidenceUsed.length > 0">
+                <span class="dim-sub-label">Supporting Evidence:</span>
+                <ul>
+                  <li *ngFor="let ev of dim.evidenceUsed">{{ ev }}</li>
+                </ul>
+              </div>
+
+              <div class="dim-tips" *ngIf="dim.recommendations && dim.recommendations.length > 0">
+                <span class="dim-sub-label text-warning">Recommended Action:</span>
+                <ul>
+                  <li *ngFor="let tip of dim.recommendations">{{ tip }}</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 2: Skills & Structure Breakdown                                 -->
+        <!-- =================================================================== -->
+        <div *ngIf="activeIntelligenceTab === 'skills'" class="tab-pane animate-fade-in">
+          <div *ngIf="currentAnalysis?.structuredData as data; else noSkillsExtracted">
+            <!-- Extracted Personal & Contact Information -->
+            <div class="intel-card">
+              <h4 class="card-inner-title">Extracted Identification & Contact Profile</h4>
+              <div class="meta-specs-grid">
+                <div class="spec-box"><span class="lbl">Full Name</span><span class="val">{{ data.personalInfo.fullName }}</span></div>
+                <div class="spec-box"><span class="lbl">Email</span><span class="val">{{ data.personalInfo.email || 'None' }}</span></div>
+                <div class="spec-box"><span class="lbl">Phone</span><span class="val">{{ data.personalInfo.phone || 'None' }}</span></div>
+                <div class="spec-box"><span class="lbl">Location</span><span class="val">{{ data.personalInfo.location || 'Unknown' }}</span></div>
+                <div class="spec-box"><span class="lbl">LinkedIn</span><span class="val">{{ data.personalInfo.linkedinUrl || 'Not cited' }}</span></div>
+                <div class="spec-box"><span class="lbl">GitHub</span><span class="val">{{ data.personalInfo.githubUrl || 'Not cited' }}</span></div>
+              </div>
+            </div>
+
+            <!-- Categorized Technical Competencies -->
+            <div class="intel-card">
+              <h4 class="card-inner-title">Verified Technical Competencies Taxonomy</h4>
+              <div class="skills-taxonomy-grid">
+                <div class="taxonomy-col" *ngIf="data.technicalSkills.programmingLanguages.length > 0">
+                  <span class="tax-heading">Languages</span>
+                  <div class="tags-cluster">
+                    <span *ngFor="let s of data.technicalSkills.programmingLanguages" class="skill-tag-pill">{{ s }}</span>
+                  </div>
+                </div>
+
+                <div class="taxonomy-col" *ngIf="data.technicalSkills.frameworksAndLibraries.length > 0">
+                  <span class="tax-heading">Frameworks & Libraries</span>
+                  <div class="tags-cluster">
+                    <span *ngFor="let s of data.technicalSkills.frameworksAndLibraries" class="skill-tag-pill">{{ s }}</span>
+                  </div>
+                </div>
+
+                <div class="taxonomy-col" *ngIf="data.technicalSkills.databases.length > 0">
+                  <span class="tax-heading">Databases</span>
+                  <div class="tags-cluster">
+                    <span *ngFor="let s of data.technicalSkills.databases" class="skill-tag-pill">{{ s }}</span>
+                  </div>
+                </div>
+
+                <div class="taxonomy-col" *ngIf="data.technicalSkills.cloudPlatforms.length > 0">
+                  <span class="tax-heading">Cloud & Infrastructure</span>
+                  <div class="tags-cluster">
+                    <span *ngFor="let s of data.technicalSkills.cloudPlatforms" class="skill-tag-pill">{{ s }}</span>
+                  </div>
+                </div>
+
+                <div class="taxonomy-col" *ngIf="data.technicalSkills.developmentTools.length > 0">
+                  <span class="tax-heading">Developer Tools & CI/CD</span>
+                  <div class="tags-cluster">
+                    <span *ngFor="let s of data.technicalSkills.developmentTools" class="skill-tag-pill">{{ s }}</span>
+                  </div>
+                </div>
+
+                <div class="taxonomy-col" *ngIf="data.technicalSkills.testingTools.length > 0">
+                  <span class="tax-heading">Testing & Quality</span>
+                  <div class="tags-cluster">
+                    <span *ngFor="let s of data.technicalSkills.testingTools" class="skill-tag-pill">{{ s }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Detailed Evidence Findings -->
+            <div class="intel-card" *ngIf="currentAnalysis?.findings as findings">
+              <div *ngIf="findings.length > 0">
+                <h4 class="card-inner-title">Evidence-Based Assessment Findings</h4>
+                <div class="findings-list">
+                  <div *ngFor="let f of findings" class="finding-item" [ngClass]="'finding-' + f.severity.toLowerCase()">
+                    <div class="finding-header">
+                      <span class="finding-tag">{{ f.severity }}</span>
+                      <span class="finding-title">{{ f.finding }}</span>
+                      <span class="finding-sec font-mono">{{ f.relevantSection }}</span>
+                    </div>
+                    <p class="finding-desc">{{ f.explanation }}</p>
+                    <p class="finding-ev" *ngIf="f.supportingEvidence"><strong>Evidence:</strong> <code>{{ f.supportingEvidence }}</code></p>
+                    <p class="finding-act" *ngIf="f.recommendedAction"><strong>Action:</strong> {{ f.recommendedAction }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <ng-template #noSkillsExtracted>
+            <div class="empty-tab-box">
+              <p>Run full AI analysis to parse technical skills taxonomy and structural findings.</p>
+              <button class="btn btn-primary" (click)="runFullAnalysis('GENERAL')" [disabled]="isRunningAnalysis">Run AI Analysis</button>
+            </div>
+          </ng-template>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 3: Job Matching & Skill Gaps                                    -->
+        <!-- =================================================================== -->
+        <div *ngIf="activeIntelligenceTab === 'matching'" class="tab-pane animate-fade-in">
+          <!-- Job Selection & Input Bar -->
+          <div class="job-input-bar">
+            <div class="form-group flex-1">
+              <label class="form-label" for="saved-job-select">Select Saved Job Opening (from database):</label>
+              <select
+                id="saved-job-select"
+                class="form-control select-control"
+                [(ngModel)]="selectedJobId"
+                (ngModelChange)="executeJobMatch()">
+                <option [ngValue]="null">-- Select a Target Job from Database --</option>
+                <option *ngFor="let j of availableJobs" [ngValue]="j.id">{{ j.title }} ({{ j.company }})</option>
+              </select>
+            </div>
+            <div class="form-group flex-1">
+              <label class="form-label" for="custom-jd-box">Or Paste Job Description Snippet:</label>
+              <input
+                id="custom-jd-box"
+                type="text"
+                class="form-control"
+                placeholder="e.g. Senior Java Backend Engineer with Kafka, Spring Boot, and Kubernetes..."
+                [(ngModel)]="customJdText">
+            </div>
+            <div class="form-action-btn">
+              <button type="button" class="btn btn-secondary" (click)="executeJobMatch()" [disabled]="isMatchingJob">
+                <span class="spinner-small" *ngIf="isMatchingJob"></span>
+                <span>{{ isMatchingJob ? 'Matching...' : 'Evaluate Match' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Match Output Card -->
+          <div *ngIf="currentJobMatch as match" class="job-match-card animate-fade-in">
+            <div class="match-score-row">
+              <div class="match-gauge">
+                <span class="match-pct font-mono">{{ match.overallMatchPercentage }}%</span>
+                <span class="match-lbl">Job Alignment</span>
+              </div>
+              <div class="match-meta">
+                <h4 class="match-target-title">{{ match.targetJobTitle }}</h4>
+                <p class="match-company">{{ match.company }}</p>
+                <p class="match-rec-summary">{{ match.recommendationSummary }}</p>
+              </div>
+            </div>
+
+            <!-- Matching vs Missing Requirements -->
+            <div class="match-breakdown-grid">
+              <div class="match-col matching-col">
+                <span class="match-col-title text-success">✓ Verified Matching Requirements ({{ match.matchingRequirements.length }})</span>
+                <div class="pills-cluster">
+                  <span *ngFor="let req of match.matchingRequirements" class="req-pill verified">{{ req }}</span>
+                </div>
+              </div>
+
+              <div class="match-col missing-col">
+                <span class="match-col-title text-danger">✕ Missing Job Qualifications ({{ match.missingRequirements.length }})</span>
+                <div class="pills-cluster">
+                  <span *ngFor="let req of match.missingRequirements" class="req-pill missing">{{ req }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Prioritized Skill Gaps Table -->
+            <div class="skill-gaps-section" *ngIf="match.skillsToImprove && match.skillsToImprove.length > 0">
+              <h5 class="gaps-title">Prioritized Skill Gaps & Targeted Learning Priorities</h5>
+              <div class="gaps-table-wrap">
+                <table class="gaps-table">
+                  <thead>
+                    <tr>
+                      <th>Skill Requirement</th>
+                      <th>Priority</th>
+                      <th>Resume Status</th>
+                      <th>Recommended Learning Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let gap of match.skillsToImprove">
+                      <td class="font-semibold">{{ gap.skillName }}</td>
+                      <td>
+                        <span class="priority-badge" [ngClass]="'priority-' + gap.priority.toLowerCase()">
+                          {{ gap.priority }}
+                        </span>
+                      </td>
+                      <td><span class="status-pill font-mono">{{ gap.status }}</span></td>
+                      <td class="learning-action">{{ gap.learningRecommendation }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 4: AI Optimization & Bullet Rewrites                           -->
+        <!-- =================================================================== -->
+        <div *ngIf="activeIntelligenceTab === 'optimization'" class="tab-pane animate-fade-in">
+          <div class="optimization-toolbar">
+            <div>
+              <h4 class="card-inner-title">AI Bullet-Point Optimization (Google XYZ / STAR Method)</h4>
+              <p class="opt-desc">Rewrites responsibility statements into quantified impact bullets. Human verification is required; changes never automatically overwrite your master document.</p>
+            </div>
+            <div class="opt-actions">
+              <button
+                type="button"
+                class="btn btn-gradient-sm"
+                (click)="generateOptimizations('IMPACT')"
+                [disabled]="isGeneratingOptimizations">
+                <span class="spinner-small" *ngIf="isGeneratingOptimizations"></span>
+                <span>{{ isGeneratingOptimizations ? 'Optimizing with Gemini...' : 'Generate AI Rewrites' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Optimization Suggestions List -->
+          <div class="optimization-list" *ngIf="optimizationSuggestions.length > 0">
+            <div *ngFor="let sugg of optimizationSuggestions" class="opt-card" [class.accepted]="sugg.status === 'ACCEPTED'" [class.rejected]="sugg.status === 'REJECTED'">
+              <div class="opt-header">
+                <div class="opt-meta">
+                  <span class="opt-section-tag">{{ sugg.sectionName }}</span>
+                  <span class="evidence-status-pill" [class.warning]="sugg.evidenceStatus === 'NEEDS_USER_METRICS'">
+                    {{ sugg.evidenceStatus === 'NEEDS_USER_METRICS' ? 'Needs User Metrics' : 'Evidence Preserved' }}
+                  </span>
+                </div>
+                <div class="opt-status-tag" [ngClass]="'status-' + sugg.status.toLowerCase()">
+                  {{ sugg.status }}
+                </div>
+              </div>
+
+              <!-- Side-by-side comparison -->
+              <div class="comparison-grid">
+                <div class="comp-col original-col">
+                  <span class="comp-label">Original Phrasing:</span>
+                  <p class="comp-text">{{ sugg.originalText }}</p>
+                </div>
+                <div class="comp-col suggested-col">
+                  <span class="comp-label">AI Optimized (STAR Framework):</span>
+                  <p class="comp-text suggested">{{ sugg.suggestedText }}</p>
+                </div>
+              </div>
+
+              <div class="opt-reasoning">
+                <strong>Why this is improved:</strong> {{ sugg.reasonForChange }}
+              </div>
+
+              <div class="opt-keywords" *ngIf="sugg.keywordsImproved && sugg.keywordsImproved.length > 0">
+                <span class="opt-kw-label">Keywords Strengthened:</span>
+                <span *ngFor="let kw of sugg.keywordsImproved" class="opt-kw-tag">{{ kw }}</span>
+              </div>
+
+              <!-- Human Approval Controls -->
+              <div class="opt-actions-row" *ngIf="sugg.status === 'PENDING'">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="rejectSuggestion(sugg)">
+                  ✕ Reject
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" (click)="acceptSuggestion(sugg)">
+                  ✓ Accept Optimization
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="optimizationSuggestions.length === 0 && !isGeneratingOptimizations" class="empty-tab-box">
+            <p>Click "Generate AI Rewrites" to produce evidence-backed bullet point optimizations.</p>
+          </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- TAB 5: Analysis History                                             -->
+        <!-- =================================================================== -->
+        <div *ngIf="activeIntelligenceTab === 'history'" class="tab-pane animate-fade-in">
+          <div *ngIf="isLoadingHistory" class="loading-wrap">
+            <app-loading-state message="Loading analysis historical logs..."></app-loading-state>
+          </div>
+
+          <div *ngIf="!isLoadingHistory && historicalAnalyses.length > 0" class="history-table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Analysis Date</th>
+                  <th>Mode</th>
+                  <th>Overall ATS Score</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let h of historicalAnalyses">
+                  <td>{{ formatDate(h.createdAt) }}</td>
+                  <td><span class="mode-pill">{{ h.analysisMode }}</span></td>
+                  <td>
+                    <span class="score-badge-table font-mono" [ngClass]="getAtsRatingClass(h.overallAtsScore)">
+                      {{ h.overallAtsScore }} / 100
+                    </span>
+                  </td>
+                  <td><span class="status-pill">{{ h.status }}</span></td>
+                  <td>
+                    <button class="btn btn-ghost btn-sm" (click)="currentAnalysis = h; activeIntelligenceTab = 'ats'">
+                      View Report
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div *ngIf="!isLoadingHistory && historicalAnalyses.length === 0" class="empty-tab-box">
+            <p>No historical analyses recorded for this resume yet.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: Register New Resume (Canonical Centered Viewport Architecture)       -->
+  <!-- ========================================================================= -->
+  <div *ngIf="showCreateModal" class="modal-backdrop" (click)="closeCreateModal()">
+    <div class="modal-dialog glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Register &amp; Upload Resume</h2>
+          <p class="modal-subtitle">Provide candidate metadata and attach a PDF or DOCX file for automatic text extraction.</p>
+        </div>
+        <button class="btn-close" (click)="closeCreateModal()" aria-label="Close dialog">✕</button>
+      </div>
+
+      <form [formGroup]="resumeForm" (ngSubmit)="submitResume()" class="modal-form-wrapper">
+        <div class="modal-body">
+          <!-- Drag and Drop Zone -->
+          <div class="drop-zone"
+               [class.drag-over]="isDraggingOver"
+               (dragover)="onDragOver($event)"
+               (dragleave)="onDragLeave($event)"
+               (drop)="onFileDrop($event)"
+               (click)="fileInput.click()">
+            <input
+              #fileInput
+              type="file"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              style="display: none"
+              (change)="onFileSelected($event)">
+
+            <div class="drop-zone-content" *ngIf="!selectedFile">
+              <div class="upload-icon-circle">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </div>
+              <p class="drop-text-primary">
+                <strong>Click to choose</strong> or drag &amp; drop PDF / DOCX resume
+              </p>
+              <p class="drop-text-sub">Supported formats: PDF, DOCX (Max 5 MB)</p>
+            </div>
+
+            <div class="selected-file-info" *ngIf="selectedFile">
+              <div class="file-icon-box">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+              </div>
+              <div class="file-details">
+                <span class="file-name">{{ selectedFile.name }}</span>
+                <span class="file-size">{{ (selectedFile.size / 1024) | number:'1.0-1' }} KB</span>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="$event.stopPropagation(); removeSelectedFile()">Change File</button>
+            </div>
+          </div>
+
+          <!-- File parsing banner / progress indicator -->
+          <div *ngIf="isParsingFile" class="parse-indicator animate-fade-in">
+            <span class="status-indicator-dot checking"></span>
+            <span>Parsing document text and extracting candidate details...</span>
+          </div>
+
+          <div *ngIf="parsePreviewSuccessMessage" class="parse-success-banner animate-fade-in">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <span>{{ parsePreviewSuccessMessage }}</span>
+          </div>
+
+          <!-- Form Fields -->
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label class="form-label" for="create-title">Resume Title / Version Label *</label>
+              <input
+                id="create-title"
+                type="text"
+                class="form-control"
+                formControlName="title"
+                placeholder="e.g. Senior Java Backend Engineer (2026)"
+                [class.is-invalid]="isFieldInvalid('title')">
+              <div *ngIf="isFieldInvalid('title')" class="form-error">
+                Title is required (minimum 3 characters).
+              </div>
+            </div>
+
+            <div class="form-group flex-1">
+              <label class="form-label" for="create-candidate-name">Candidate Full Name *</label>
+              <input
+                id="create-candidate-name"
+                type="text"
+                class="form-control"
+                formControlName="candidateName"
+                placeholder="e.g. Alex Mercer"
+                [class.is-invalid]="isFieldInvalid('candidateName')">
+              <div *ngIf="isFieldInvalid('candidateName')" class="form-error">
+                Candidate full name is required.
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label class="form-label" for="create-email">Candidate Email Address *</label>
+              <input
+                id="create-email"
+                type="email"
+                class="form-control"
+                formControlName="candidateEmail"
+                placeholder="e.g. alex.mercer@example.com"
+                [class.is-invalid]="isFieldInvalid('candidateEmail')">
+              <div *ngIf="isFieldInvalid('candidateEmail')" class="form-error">
+                Please provide a valid email address.
+              </div>
+            </div>
+
+            <div class="form-group flex-1">
+              <label class="form-label" for="create-phone">Phone Number (optional)</label>
+              <input
+                id="create-phone"
+                type="text"
+                class="form-control"
+                formControlName="candidatePhone"
+                placeholder="e.g. (555) 234-5678">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label class="form-label" for="create-target-role">Target Job Role *</label>
+              <input
+                id="create-target-role"
+                type="text"
+                class="form-control"
+                formControlName="targetRole"
+                placeholder="e.g. Senior Java Backend Developer"
+                [class.is-invalid]="isFieldInvalid('targetRole')">
+              <div *ngIf="isFieldInvalid('targetRole')" class="form-error">
+                Target job role is required.
+              </div>
+            </div>
+
+            <div class="form-group flex-small">
+              <label class="form-label" for="create-experience">Experience (Years) *</label>
+              <input
+                id="create-experience"
+                type="number"
+                min="0"
+                class="form-control"
+                formControlName="experienceYears"
+                [class.is-invalid]="isFieldInvalid('experienceYears')">
+              <div *ngIf="isFieldInvalid('experienceYears')" class="form-error">
+                Years of experience cannot be negative.
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="create-skills">Core Technical Skills (comma separated) *</label>
+            <input
+              id="create-skills"
+              type="text"
+              class="form-control"
+              formControlName="skills"
+              placeholder="e.g. Java 21, Spring Boot, PostgreSQL, Docker, AWS, Angular"
+              [class.is-invalid]="isFieldInvalid('skills')">
+            <div *ngIf="isFieldInvalid('skills')" class="form-error">
+              Please enter at least one skill.
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="create-education">Education / Highest Degree (optional)</label>
+            <input
+              id="create-education"
+              type="text"
+              class="form-control"
+              formControlName="education"
+              placeholder="e.g. Master of Science in Computer Science, UC Berkeley">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="create-summary">Professional Summary &amp; Key Highlights (optional)</label>
+            <textarea
+              id="create-summary"
+              rows="3"
+              class="form-control"
+              formControlName="summary"
+              placeholder="Key career highlights, architectural specialties, and accomplishments..."></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeCreateModal()" [disabled]="isSubmitting">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="resumeForm.invalid || isSubmitting" [style.pointer-events]="isSubmitting ? 'none' : 'auto'">
+            <span *ngIf="!isSubmitting">Save &amp; Store Resume</span>
+            <span *ngIf="isSubmitting">Saving to Database...</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Loading Detail Spinner Modal -->
+  <div *ngIf="isLoadingDetail" class="modal-backdrop">
+    <div class="modal-dialog glass-panel" style="max-width: 320px; text-align: center; padding: 28px;">
+      <app-loading-state message="Loading resume intelligence..."></app-loading-state>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: View Resume Detail & Extracted Text                               -->
+  <!-- ========================================================================= -->
+  <div *ngIf="selectedDetailResume" class="modal-backdrop" (click)="closeDetailModal()">
+    <div class="modal-dialog modal-lg glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">{{ selectedDetailResume.title }}</h2>
+          <p class="modal-subtitle">{{ selectedDetailResume.candidateName }} · {{ selectedDetailResume.targetRole }}</p>
+        </div>
+        <button class="btn-close" (click)="closeDetailModal()" aria-label="Close dialog">✕</button>
+      </div>
+
+      <div class="modal-body detail-body">
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span class="detail-label">Email</span>
+            <span class="detail-val">{{ selectedDetailResume.candidateEmail }}</span>
+          </div>
+          <div class="detail-item" *ngIf="selectedDetailResume.candidatePhone">
+            <span class="detail-label">Phone</span>
+            <span class="detail-val">{{ selectedDetailResume.candidatePhone }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Experience</span>
+            <span class="detail-val">{{ selectedDetailResume.experienceYears }} Years</span>
+          </div>
+          <div class="detail-item" *ngIf="selectedDetailResume.education">
+            <span class="detail-label">Education</span>
+            <span class="detail-val">{{ selectedDetailResume.education }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Extraction Status</span>
+            <span class="badge" [ngClass]="getStatusBadgeClass(selectedDetailResume.extractionStatus)">
+              {{ selectedDetailResume.extractionStatus }}
+            </span>
+          </div>
+          <div class="detail-item" *ngIf="selectedDetailResume.hasFile">
+            <span class="detail-label">Attached Document</span>
+            <div class="attached-file-row">
+              <span class="font-mono text-truncate">{{ selectedDetailResume.fileOriginalName }}</span>
+              <button class="btn btn-outline-primary btn-sm" (click)="downloadFile(selectedDetailResume)">Download File</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <h4 class="section-title">Core Skills</h4>
+          <div class="skills-tags">
+            <span *ngFor="let s of getSkillsArray(selectedDetailResume.skills)" class="skill-tag">{{ s }}</span>
+          </div>
+        </div>
+
+        <div class="detail-section" *ngIf="selectedDetailResume.summary">
+          <h4 class="section-title">Professional Summary</h4>
+          <p class="summary-box">{{ selectedDetailResume.summary }}</p>
+        </div>
+
+        <div *ngIf="selectedDetailResume.extractionError" class="extraction-warning-lg">
+          <strong>Extraction Note:</strong> {{ selectedDetailResume.extractionError }}
+        </div>
+
+        <div class="detail-section">
+          <div class="section-header-inline">
+            <h4 class="section-title">Extracted Document Text (ATS Preparation)</h4>
+            <button *ngIf="selectedDetailResume.extractedText" class="btn btn-ghost btn-sm" (click)="copyExtractedText()">
+              <span>{{ copyBtnText }}</span>
+            </button>
+          </div>
+          <div *ngIf="selectedDetailResume.extractedText" class="extracted-text-box">
+            <pre>{{ selectedDetailResume.extractedText }}</pre>
+          </div>
+          <div *ngIf="!selectedDetailResume.extractedText" class="no-text-notice">
+            <p>No extracted text available for this resume. Attach a valid PDF or DOCX file to extract text automatically.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeDetailModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: Edit Resume Metadata                                              -->
+  <!-- ========================================================================= -->
+  <div *ngIf="editingResume" class="modal-backdrop" (click)="closeEditModal()">
+    <div class="modal-dialog glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Edit Resume Details</h2>
+          <p class="modal-subtitle">Update metadata and qualifications for {{ editingResume.title }}</p>
+        </div>
+        <button class="btn-close" (click)="closeEditModal()" aria-label="Close dialog">✕</button>
+      </div>
+
+      <form [formGroup]="editForm" (ngSubmit)="submitEdit()" class="modal-form-wrapper">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label class="form-label" for="edit-title">Resume Title *</label>
+              <input id="edit-title" type="text" class="form-control" formControlName="title">
+            </div>
+            <div class="form-group flex-1">
+              <label class="form-label" for="edit-name">Candidate Name *</label>
+              <input id="edit-name" type="text" class="form-control" formControlName="candidateName">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label class="form-label" for="edit-email">Email Address *</label>
+              <input id="edit-email" type="email" class="form-control" formControlName="candidateEmail">
+            </div>
+            <div class="form-group flex-1">
+              <label class="form-label" for="edit-phone">Phone Number</label>
+              <input id="edit-phone" type="text" class="form-control" formControlName="candidatePhone">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label class="form-label" for="edit-role">Target Job Role *</label>
+              <input id="edit-role" type="text" class="form-control" formControlName="targetRole">
+            </div>
+            <div class="form-group flex-small">
+              <label class="form-label" for="edit-exp">Experience (Years) *</label>
+              <input id="edit-exp" type="number" min="0" class="form-control" formControlName="experienceYears">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="edit-skills">Skills (comma separated) *</label>
+            <input id="edit-skills" type="text" class="form-control" formControlName="skills">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="edit-edu">Education</label>
+            <input id="edit-edu" type="text" class="form-control" formControlName="education">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="edit-summary">Summary</label>
+            <textarea id="edit-summary" rows="3" class="form-control" formControlName="summary"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="closeEditModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="editForm.invalid || isSubmitting" [style.pointer-events]="isSubmitting ? 'none' : 'auto'">
+            <span>Save Changes</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: Attach File to Existing Resume                                    -->
+  <!-- ========================================================================= -->
+  <div *ngIf="attachFileTargetResume" class="modal-backdrop" (click)="closeAttachFileModal()">
+    <div class="modal-dialog glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Attach Document</h2>
+          <p class="modal-subtitle">Upload a PDF or DOCX file for "{{ attachFileTargetResume.title }}"</p>
+        </div>
+        <button class="btn-close" (click)="closeAttachFileModal()" aria-label="Close dialog">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="drop-zone"
+             (click)="attachFileInput.click()"
+             (dragover)="onDragOver($event)"
+             (dragleave)="onDragLeave($event)"
+             (drop)="onAttachFileDrop($event)">
+          <input
+            #attachFileInput
+            type="file"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            style="display: none"
+            (change)="onAttachFileSelected($event)">
+
+          <div class="drop-zone-content" *ngIf="!attachFileToUpload">
+            <div class="upload-icon-circle">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+            </div>
+            <p class="drop-text-primary">Click to select PDF or DOCX file</p>
+            <p class="drop-text-sub">Maximum file size: 5 MB</p>
+          </div>
+
+          <div class="selected-file-info" *ngIf="attachFileToUpload">
+            <div class="file-icon-box">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+            </div>
+            <div class="file-details">
+              <span class="file-name">{{ attachFileToUpload.name }}</span>
+              <span class="file-size">{{ (attachFileToUpload.size / 1024) | number:'1.0-1' }} KB</span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="$event.stopPropagation(); attachFileToUpload = null">Change</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeAttachFileModal()" [disabled]="isSubmitting">Cancel</button>
+        <button type="button" class="btn btn-primary" (click)="submitAttachFile()" [disabled]="!attachFileToUpload || isSubmitting" [style.pointer-events]="isSubmitting ? 'none' : 'auto'">
+          <span *ngIf="!isSubmitting">Upload &amp; Extract</span>
+          <span *ngIf="isSubmitting">Extracting Text...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: Delete Confirmation                                               -->
+  <!-- ========================================================================= -->
+  <div *ngIf="resumeToDelete" class="modal-backdrop" (click)="closeDeleteModal()">
+    <div class="modal-dialog modal-sm glass-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title">Confirm Resume Deletion</h3>
+        <button class="btn-close" (click)="closeDeleteModal()" aria-label="Close dialog">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="confirm-message">
+          Are you sure you want to delete <strong>{{ resumeToDelete.title }}</strong>?
+          This will permanently remove the record and any associated document files from PostgreSQL and local storage.
+        </p>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeDeleteModal()" [disabled]="isSubmitting">Cancel</button>
+        <button class="btn btn-danger" (click)="executeDelete()" [disabled]="isSubmitting" [style.pointer-events]="isSubmitting ? 'none' : 'auto'">
+          <span *ngIf="!isSubmitting">Delete Permanently</span>
+          <span *ngIf="isSubmitting">Deleting...</span>
+        </button>
+      </div>
+    </div>
+  </div>
