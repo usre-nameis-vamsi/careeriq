@@ -7,15 +7,14 @@
 #   DELETED after 30 days. Use ONLY for temporary test/evaluation deployments.
 # - Render Starter PostgreSQL (plan: starter, $7/mo): Persistent, non-expiring,
 #   daily backups, suitable for real production.
-# To deploy for testing, keep plan: free. For true production go-live, change to:
-#   plan: starter
+# Active production configuration: plan: starter ($7/mo)
 # ==============================================================================
 
 databases:
   - name: careeriq-db
     databaseName: careeriq_db
     user: careeriq_user
-    plan: free # WARNING: Free plan expires after 30 days. For production, set to 'starter' ($7/mo)
+    plan: starter # Starter plan ($7/mo): persistent, non-expiring, automated daily backups
     region: oregon # Options: oregon, ohio, frankfurt, singapore
     ipAllowList: [] # Allows internal connections from Render web services
 
@@ -73,6 +72,9 @@ services:
       # Production CORS: Restrict to the CareerIQ Render Static Site URL
       # (Replace placeholder with your exact frontend URL upon deployment, e.g. https://careeriq.onrender.com)
       - key: CORS_ALLOWED_ORIGINS
+        value: "https://careeriq-frontend.onrender.com"
+      # Production Frontend Base URL (used for password-reset email links and client notifications)
+      - key: FRONTEND_URL
         value: "https://careeriq-frontend.onrender.com"
       # AI and Job Integrations (secrets supplied via Render Dashboard, never committed to git)
       - key: GEMINI_API_KEY
