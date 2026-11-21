@@ -1,22 +1,18 @@
 # ==============================================================================
 # CareerIQ — Render Infrastructure Blueprint (render.yaml)
-# For manual review and deployment planning. DO NOT DEPLOY AUTOMATICALLY.
+# STRICT ZERO-COST DEPLOYMENT (₹0 / $0.00) — NO PAYMENT CARD REQUIRED
 #
-# CRITICAL NOTICE REGARDING RENDER POSTGRESQL PLANS:
-# - Render Free PostgreSQL (plan: free): Automatically expires and is permanently
-#   DELETED after 30 days. Use ONLY for temporary test/evaluation deployments.
-# - Render Starter PostgreSQL (plan: starter, $7/mo): Persistent, non-expiring,
-#   daily backups, suitable for real production.
-# Active production configuration: plan: starter ($7/mo)
+# Free Services Architecture:
+# - Frontend: Render Static Site (Free, global CDN, zero sleep, zero card)
+# - Backend: Render Web Service (Free, 512 MB RAM, 750 instance hours/mo, zero card)
+# - Database: External Supabase Managed PostgreSQL (Free, 500 MB persistent, zero card)
+# - Storage: Backblaze B2 Private Bucket (Free, 10 GB storage, $0 spending cap, zero card)
 # ==============================================================================
 
-databases:
-  - name: careeriq-db
-    databaseName: careeriq_db
-    user: careeriq_user
-    plan: starter # Starter plan ($7/mo): persistent, non-expiring, automated daily backups
-    region: oregon # Options: oregon, ohio, frankfurt, singapore
-    ipAllowList: [] # Allows internal connections from Render web services
+# Note: The 'databases:' block has been completely REMOVED.
+# - Render Starter Database ($7/mo) is eliminated.
+# - Render Free Database (30-day auto-delete) is avoided.
+# - Production database is hosted on Supabase Free PostgreSQL.
 
 services:
   # ----------------------------------------------------------------------------
@@ -27,7 +23,7 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    plan: free
+    plan: free # Render Free Web Service (512 MB RAM, 750 free hours/month, zero card)
     region: oregon
     autoDeploy: false # Manual deployment required; prevents accidental triggers
     healthCheckPath: /api/health
@@ -38,73 +34,65 @@ services:
         value: 8080
       - key: SERVER_ADDRESS
         value: 0.0.0.0
-      # Database connection wired directly to Render PostgreSQL
+
+      # ------------------------------------------------------------------------
+      # External PostgreSQL Database (Supabase Free Tier)
+      # ------------------------------------------------------------------------
+      # Render Free Web Services use IPv4. Connect via the Supabase Connection Pooler
+      # (aws-0-[region].pooler.supabase.com) on port 6543 (transaction) or 5432 (session).
       - key: DB_HOST
-        fromDatabase:
-          name: careeriq-db
-          property: host
+        sync: false # e.g. aws-0-ap-south-1.pooler.supabase.com (Entered in Render Dashboard)
       - key: DB_PORT
-        fromDatabase:
-          name: careeriq-db
-          property: port
+        value: "6543" # Supabase connection pooler port (IPv4 compatible)
       - key: DB_NAME
-        fromDatabase:
-          name: careeriq-db
-          property: database
+        value: "postgres" # Standard Supabase database name
       - key: DB_USERNAME
-        fromDatabase:
-          name: careeriq-db
-          property: user
+        sync: false # e.g. postgres.<project-ref> (Entered in Render Dashboard)
       - key: DB_PASSWORD
-        fromDatabase:
-          name: careeriq-db
-          property: password
-      # Connection pool conservative tuning for free-tier PostgreSQL (max 20 connections)
+        sync: false # Master database password created during Supabase project setup
+      - key: DB_SSL_QUERY
+        value: "?sslmode=require" # Enforces mandatory TLS encrypted connection
+
+      # Connection pool conservative tuning for 512 MB container & pooled DB
       - key: DB_POOL_MAX_SIZE
         value: "5"
       - key: DB_POOL_MIN_IDLE
         value: "1"
-      # JWT Production Secret: High-entropy string generated securely by Render or supplied by user
+
+      # JWT Production Security
       - key: JWT_SECRET
-        generateValue: true
+        generateValue: true # Render securely auto-generates a 256-bit secret for free
       - key: JWT_EXPIRATION_MS
-        value: "86400000"
+        value: "86400000" # 24 hours
+
       # Production CORS: Restrict to the CareerIQ Render Static Site URL
-      # (Replace placeholder with your exact frontend URL upon deployment, e.g. https://careeriq.onrender.com)
       - key: CORS_ALLOWED_ORIGINS
         value: "https://careeriq-frontend.onrender.com"
       # Production Frontend Base URL (used for password-reset email links and client notifications)
       - key: FRONTEND_URL
         value: "https://careeriq-frontend.onrender.com"
-      # AI and Job Integrations (secrets supplied via Render Dashboard, never committed to git)
+
+      # External APIs (Free Developer Tiers — Zero Card Required)
       - key: GEMINI_API_KEY
-        sync: false # Requires manual entry in Render Dashboard
+        sync: false # Google AI Studio free tier key (Entered in Render Dashboard)
       - key: GEMINI_MODEL
         value: gemini-1.5-flash
       - key: ADZUNA_APP_ID
-        sync: false # Requires manual entry in Render Dashboard
+        sync: false # Free Adzuna developer app id (Entered in Render Dashboard)
       - key: ADZUNA_APP_KEY
-        sync: false # Requires manual entry in Render Dashboard
+        sync: false # Free Adzuna developer app key (Entered in Render Dashboard)
       - key: ADZUNA_COUNTRY
         value: in
       - key: REMOTIVE_ENABLED
         value: "true"
       - key: UPLOAD_DIR
         value: uploads/resumes
-      # Cloudflare R2 Persistent Object Storage (preserved for backward compatibility)
+
+      # Cloudflare R2 (Disabled in zero-card deployment; preserved for fallback)
       - key: R2_ENABLED
-        value: "true"
-      - key: R2_ACCOUNT_ID
-        sync: false
-      - key: R2_ACCESS_KEY_ID
-        sync: false
-      - key: R2_SECRET_ACCESS_KEY
-        sync: false
-      - key: R2_BUCKET_NAME
-        value: careeriq-resumes
-      - key: R2_ENDPOINT
-        sync: false
-      # Backblaze B2 Persistent Object Storage (primary production provider)
+        value: "false"
+
+      # Backblaze B2 Persistent Object Storage (Primary Provider — 10 GB Free Tier, Zero Card)
       - key: B2_ENABLED
         value: "true"
       - key: B2_ENDPOINT
@@ -114,9 +102,9 @@ services:
       - key: B2_BUCKET
         value: "careeriq-private-storage-2026"
       - key: B2_KEY_ID
-        sync: false # Requires manual entry in Render Dashboard
+        sync: false # B2 Application Key ID (Entered in Render Dashboard)
       - key: B2_APPLICATION_KEY
-        sync: false # Requires manual entry in Render Dashboard
+        sync: false # B2 Application Key Secret (Entered in Render Dashboard)
 
   # ----------------------------------------------------------------------------
   # Frontend Static Site (Angular 21 SPA)
