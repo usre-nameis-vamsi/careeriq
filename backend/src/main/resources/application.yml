@@ -71,6 +71,13 @@ app:
   upload:
     dir: ${UPLOAD_DIR:uploads/resumes}
     max-file-size-bytes: 5242880 # 5MB
+  b2:
+    enabled: ${B2_ENABLED:true}
+    endpoint: ${B2_ENDPOINT:https://s3.us-east-005.backblazeb2.com}
+    region: ${B2_REGION:us-east-005}
+    bucket: ${B2_BUCKET:careeriq-private-storage-2026}
+    key-id: ${B2_KEY_ID:}
+    application-key: ${B2_APPLICATION_KEY:}
   r2:
     enabled: ${R2_ENABLED:true}
     account-id: ${R2_ACCOUNT_ID:}

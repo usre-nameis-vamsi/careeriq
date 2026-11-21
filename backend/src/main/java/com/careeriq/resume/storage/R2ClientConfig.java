@@ -19,7 +19,7 @@ public class R2ClientConfig {
 
     private static final Logger log = LoggerFactory.getLogger(R2ClientConfig.class);
 
-    @Bean
+    @Bean("r2S3Client")
     public S3Client r2S3Client(R2Properties r2Properties) {
         if (!r2Properties.isConfigured()) {
             log.info("Cloudflare R2 storage credentials not fully configured. Defaulting to local filesystem storage.");

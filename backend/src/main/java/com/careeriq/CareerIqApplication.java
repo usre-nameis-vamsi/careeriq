@@ -116,7 +116,12 @@ public class CareerIqApplication {
                 "R2_ACCESS_KEY_ID",
                 "R2_SECRET_ACCESS_KEY",
                 "R2_BUCKET_NAME",
-                "R2_ENDPOINT"
+                "R2_ENDPOINT",
+                "B2_ENDPOINT",
+                "B2_REGION",
+                "B2_BUCKET",
+                "B2_KEY_ID",
+                "B2_APPLICATION_KEY"
         );
         for (String key : envKeys) {
             if (System.getProperty(key) == null && System.getenv(key) == null) {

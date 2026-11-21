@@ -5,6 +5,8 @@ import com.careeriq.resume.exception.InvalidFileException;
 import com.careeriq.resume.exception.ResourceNotFoundException;
 import com.careeriq.resume.storage.R2Properties;
 import com.careeriq.resume.storage.R2StorageService;
+import com.careeriq.resume.storage.b2.B2Properties;
+import com.careeriq.resume.storage.b2.B2StorageService;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +51,12 @@ public class FileStorageService {
     private Path rootStorageLocation;
 
     @Autowired(required = false)
+    private B2StorageService b2StorageService;
+
+    @Autowired(required = false)
+    private B2Properties b2Properties;
+
+    @Autowired(required = false)
     private R2StorageService r2StorageService;
 
     @Autowired(required = false)
@@ -61,10 +69,26 @@ public class FileStorageService {
     }
 
     public FileStorageService(R2StorageService r2StorageService, R2Properties r2Properties) {
-        this(r2StorageService, r2Properties, null);
+        this(null, null, r2StorageService, r2Properties, null);
     }
 
     public FileStorageService(R2StorageService r2StorageService, R2Properties r2Properties, Environment environment) {
+        this(null, null, r2StorageService, r2Properties, environment);
+    }
+
+    public FileStorageService(B2StorageService b2StorageService, B2Properties b2Properties, Environment environment) {
+        this(b2StorageService, b2Properties, null, null, environment);
+    }
+
+    public FileStorageService(
+            B2StorageService b2StorageService,
+            B2Properties b2Properties,
+            R2StorageService r2StorageService,
+            R2Properties r2Properties,
+            Environment environment
+    ) {
+        this.b2StorageService = b2StorageService;
+        this.b2Properties = b2Properties;
         this.r2StorageService = r2StorageService;
         this.r2Properties = r2Properties;
         this.environment = environment;
@@ -86,14 +110,30 @@ public class FileStorageService {
         }
     }
 
+    public boolean isB2Active() {
+        return b2Properties != null && b2Properties.isConfigured()
+                && b2StorageService != null && b2StorageService.isConfigured();
+    }
+
     public boolean isR2Active() {
         return r2Properties != null && r2Properties.isConfigured()
                 && r2StorageService != null && r2StorageService.isConfigured();
     }
 
-    public boolean isR2Key(String storageFileName) {
+    public boolean isRemoteActive() {
+        return isB2Active() || isR2Active();
+    }
+
+    public boolean isRemoteKey(String storageFileName) {
         if (storageFileName == null) return false;
-        return storageFileName.startsWith(R2StorageService.KEY_PREFIX) || storageFileName.contains("/");
+        return storageFileName.startsWith(B2StorageService.KEY_PREFIX)
+                || storageFileName.startsWith("b2/")
+                || storageFileName.startsWith("r2/")
+                || storageFileName.contains("/");
+    }
+
+    public boolean isR2Key(String storageFileName) {
+        return isRemoteKey(storageFileName);
     }
 
     public void validateFile(MultipartFile file) {
@@ -156,18 +196,27 @@ public class FileStorageService {
     public String storeFile(MultipartFile file, Long userId) {
         validateFile(file);
 
+        // 1. Primary cloud provider: Backblaze B2
+        if (isB2Active()) {
+            log.info("Storing resume in Backblaze B2 for user ID: {}", userId);
+            return b2StorageService.storeFile(file, userId);
+        }
+
+        // 2. Secondary / existing cloud provider: Cloudflare R2
         if (isR2Active()) {
-            log.info("Storing resume in Cloudflare R2 for user ID: {}", userId);
+            log.info("Backblaze B2 inactive; storing resume in Cloudflare R2 for user ID: {}", userId);
             return r2StorageService.storeFile(file, userId);
         }
 
+        // 3. Strict production safety guard: never silently fall back to ephemeral container disk
         if (isProduction()) {
             throw new FileStorageException(
-                    "Production environment strictly requires configured Cloudflare R2 persistent storage. " +
+                    "Production environment strictly requires configured cloud object storage (Backblaze B2 or Cloudflare R2). " +
                     "Local filesystem storage fallback is disabled in production to prevent data loss on ephemeral containers."
             );
         }
 
+        // 4. Local development filesystem fallback
         return storeFileLocally(file);
     }
 
@@ -204,11 +253,38 @@ public class FileStorageService {
             throw new ResourceNotFoundException("No file associated with this resume.");
         }
 
-        if (isR2Key(storageFileName)) {
-            if (r2StorageService != null && r2StorageService.isConfigured()) {
+        if (isRemoteKey(storageFileName)) {
+            // Priority 1: Check Backblaze B2 if active
+            if (isB2Active()) {
+                if (b2StorageService.exists(storageFileName)) {
+                    log.debug("Loading resume '{}' from Backblaze B2", storageFileName);
+                    return b2StorageService.loadFileAsResource(storageFileName);
+                }
+            }
+
+            // Priority 2: Check Cloudflare R2 if active (ensures backward compatibility for existing R2 resumes)
+            if (isR2Active()) {
+                if (r2StorageService.exists(storageFileName)) {
+                    log.debug("Loading resume '{}' from Cloudflare R2 (backward compatibility lookup)", storageFileName);
+                    return r2StorageService.loadFileAsResource(storageFileName);
+                }
+            }
+
+            // If existence check was inconclusive (e.g. mock or restricted head permission), attempt direct fetch
+            if (isB2Active()) {
+                try {
+                    return b2StorageService.loadFileAsResource(storageFileName);
+                } catch (ResourceNotFoundException e) {
+                    if (isR2Active()) {
+                        log.info("Resume '{}' not found in B2, attempting R2 lookup for backward compatibility", storageFileName);
+                        return r2StorageService.loadFileAsResource(storageFileName);
+                    }
+                    throw e;
+                }
+            } else if (isR2Active()) {
                 return r2StorageService.loadFileAsResource(storageFileName);
             } else {
-                throw new FileStorageException("Resume is stored in Cloudflare R2, but R2 service is not currently configured.");
+                throw new FileStorageException("Resume is stored in cloud object storage, but neither Backblaze B2 nor Cloudflare R2 is currently configured.");
             }
         }
 
@@ -231,7 +307,7 @@ public class FileStorageService {
     }
 
     public Path getFilePath(String storageFileName) {
-        if (storageFileName == null || storageFileName.isBlank() || isR2Key(storageFileName)) {
+        if (storageFileName == null || storageFileName.isBlank() || isRemoteKey(storageFileName)) {
             return null;
         }
         Path filePath = this.rootStorageLocation.resolve(storageFileName).normalize();
@@ -246,11 +322,26 @@ public class FileStorageService {
             return;
         }
 
-        if (isR2Key(storageFileName)) {
-            if (r2StorageService != null && r2StorageService.isConfigured()) {
-                r2StorageService.deleteFile(storageFileName);
-            } else {
-                log.warn("Cannot delete R2 object '{}' because Cloudflare R2 service is not configured.", storageFileName);
+        if (isRemoteKey(storageFileName)) {
+            boolean deleted = false;
+            if (isB2Active()) {
+                try {
+                    b2StorageService.deleteFile(storageFileName);
+                    deleted = true;
+                } catch (Exception e) {
+                    log.warn("Failed deleting object '{}' from Backblaze B2: {}", storageFileName, e.getMessage());
+                }
+            }
+            if (isR2Active()) {
+                try {
+                    r2StorageService.deleteFile(storageFileName);
+                    deleted = true;
+                } catch (Exception e) {
+                    log.warn("Failed deleting object '{}' from Cloudflare R2: {}", storageFileName, e.getMessage());
+                }
+            }
+            if (!deleted && !isB2Active() && !isR2Active()) {
+                log.warn("Cannot delete remote object '{}' because neither Backblaze B2 nor Cloudflare R2 service is configured.", storageFileName);
             }
             return;
         }

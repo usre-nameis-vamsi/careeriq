@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
@@ -45,7 +46,7 @@ public class R2StorageService {
     private final S3Client s3Client;
 
     @Autowired
-    public R2StorageService(R2Properties r2Properties, ObjectProvider<S3Client> s3ClientProvider) {
+    public R2StorageService(R2Properties r2Properties, @Qualifier("r2S3Client") ObjectProvider<S3Client> s3ClientProvider) {
         this.r2Properties = r2Properties;
         this.s3Client = s3ClientProvider != null ? s3ClientProvider.getIfAvailable() : null;
     }

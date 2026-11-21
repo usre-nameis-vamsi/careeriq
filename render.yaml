@@ -91,7 +91,7 @@ services:
         value: "true"
       - key: UPLOAD_DIR
         value: uploads/resumes
-      # Cloudflare R2 Persistent Object Storage (secrets entered in Render Dashboard)
+      # Cloudflare R2 Persistent Object Storage (preserved for backward compatibility)
       - key: R2_ENABLED
         value: "true"
       - key: R2_ACCOUNT_ID
@@ -104,6 +104,19 @@ services:
         value: careeriq-resumes
       - key: R2_ENDPOINT
         sync: false
+      # Backblaze B2 Persistent Object Storage (primary production provider)
+      - key: B2_ENABLED
+        value: "true"
+      - key: B2_ENDPOINT
+        value: "https://s3.us-east-005.backblazeb2.com"
+      - key: B2_REGION
+        value: "us-east-005"
+      - key: B2_BUCKET
+        value: "careeriq-private-storage-2026"
+      - key: B2_KEY_ID
+        sync: false # Requires manual entry in Render Dashboard
+      - key: B2_APPLICATION_KEY
+        sync: false # Requires manual entry in Render Dashboard
 
   # ----------------------------------------------------------------------------
   # Frontend Static Site (Angular 21 SPA)

@@ -2,17 +2,24 @@ package com.careeriq.resume.service;
 
 import com.careeriq.resume.exception.InvalidFileException;
 import com.careeriq.resume.exception.ResourceNotFoundException;
+import com.careeriq.resume.storage.R2Properties;
+import com.careeriq.resume.storage.R2StorageService;
+import com.careeriq.resume.storage.b2.B2Properties;
+import com.careeriq.resume.storage.b2.B2StorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class FileStorageServiceTest {
 
@@ -104,12 +111,12 @@ class FileStorageServiceTest {
     }
 
     @Test
-    @DisplayName("Should reject local storage fallback in production profile when R2 is not active")
+    @DisplayName("Should reject local storage fallback in production profile when neither B2 nor R2 is active")
     void shouldRejectLocalFallbackInProductionProfile() {
-        org.springframework.mock.env.MockEnvironment prodEnv = new org.springframework.mock.env.MockEnvironment();
+        MockEnvironment prodEnv = new MockEnvironment();
         prodEnv.setActiveProfiles("prod");
 
-        FileStorageService prodStorageService = new FileStorageService(null, null, prodEnv);
+        FileStorageService prodStorageService = new FileStorageService(null, null, null, null, prodEnv);
         MockMultipartFile validPdf = new MockMultipartFile(
                 "file", "resume.pdf", "application/pdf", "%PDF-1.5 valid resume".getBytes()
         );
@@ -118,7 +125,86 @@ class FileStorageServiceTest {
                 com.careeriq.resume.exception.FileStorageException.class,
                 () -> prodStorageService.storeFile(validPdf, 1L)
         );
-        assertTrue(ex.getMessage().contains("Production environment strictly requires configured Cloudflare R2"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("Production environment strictly requires configured cloud object storage"), ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should prefer Backblaze B2 when both B2 and R2 are active")
+    void shouldPreferB2WhenBothB2AndR2AreActive() {
+        B2StorageService mockB2 = mock(B2StorageService.class);
+        B2Properties mockB2Props = mock(B2Properties.class);
+        R2StorageService mockR2 = mock(R2StorageService.class);
+        R2Properties mockR2Props = mock(R2Properties.class);
+
+        when(mockB2Props.isConfigured()).thenReturn(true);
+        when(mockB2.isConfigured()).thenReturn(true);
+        when(mockB2.storeFile(any(), anyLong())).thenReturn("resumes/users/42/b2-file.pdf");
+
+        FileStorageService service = new FileStorageService(mockB2, mockB2Props, mockR2, mockR2Props, null);
+        MockMultipartFile validPdf = new MockMultipartFile(
+                "file", "resume.pdf", "application/pdf", "%PDF-1.5 valid resume".getBytes()
+        );
+
+        String resultKey = service.storeFile(validPdf, 42L);
+
+        assertEquals("resumes/users/42/b2-file.pdf", resultKey);
+        verify(mockB2).storeFile(validPdf, 42L);
+        verify(mockR2, never()).storeFile(any(), anyLong());
+    }
+
+    @Test
+    @DisplayName("Should fall back to Cloudflare R2 when B2 is inactive")
+    void shouldFallBackToR2WhenB2IsInactive() {
+        B2StorageService mockB2 = mock(B2StorageService.class);
+        B2Properties mockB2Props = mock(B2Properties.class);
+        R2StorageService mockR2 = mock(R2StorageService.class);
+        R2Properties mockR2Props = mock(R2Properties.class);
+
+        when(mockB2Props.isConfigured()).thenReturn(false);
+        when(mockR2Props.isConfigured()).thenReturn(true);
+        when(mockR2.isConfigured()).thenReturn(true);
+        when(mockR2.storeFile(any(), anyLong())).thenReturn("resumes/users/42/r2-file.pdf");
+
+        FileStorageService service = new FileStorageService(mockB2, mockB2Props, mockR2, mockR2Props, null);
+        MockMultipartFile validPdf = new MockMultipartFile(
+                "file", "resume.pdf", "application/pdf", "%PDF-1.5 valid resume".getBytes()
+        );
+
+        String resultKey = service.storeFile(validPdf, 42L);
+
+        assertEquals("resumes/users/42/r2-file.pdf", resultKey);
+        verify(mockB2, never()).storeFile(any(), anyLong());
+        verify(mockR2).storeFile(validPdf, 42L);
+    }
+
+    @Test
+    @DisplayName("Should seamlessly load existing Cloudflare R2 resume when B2 does not have it (Backward Compatibility)")
+    void shouldLoadExistingR2ResumeWhenB2DoesNotHaveIt() {
+        B2StorageService mockB2 = mock(B2StorageService.class);
+        B2Properties mockB2Props = mock(B2Properties.class);
+        R2StorageService mockR2 = mock(R2StorageService.class);
+        R2Properties mockR2Props = mock(R2Properties.class);
+
+        when(mockB2Props.isConfigured()).thenReturn(true);
+        when(mockB2.isConfigured()).thenReturn(true);
+        when(mockR2Props.isConfigured()).thenReturn(true);
+        when(mockR2.isConfigured()).thenReturn(true);
+
+        String existingR2Key = "resumes/users/42/legacy-r2.pdf";
+        // B2 does not have the existing key
+        when(mockB2.exists(existingR2Key)).thenReturn(false);
+        // R2 has it
+        when(mockR2.exists(existingR2Key)).thenReturn(true);
+        Resource r2Resource = new ByteArrayResource("legacy pdf content".getBytes());
+        when(mockR2.loadFileAsResource(existingR2Key)).thenReturn(r2Resource);
+
+        FileStorageService service = new FileStorageService(mockB2, mockB2Props, mockR2, mockR2Props, null);
+
+        Resource loaded = service.loadFileAsResource(existingR2Key);
+        assertNotNull(loaded);
+        assertSame(r2Resource, loaded);
+        verify(mockB2, never()).loadFileAsResource(any());
+        verify(mockR2).loadFileAsResource(existingR2Key);
     }
 
     @Test
