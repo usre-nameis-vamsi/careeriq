@@ -38,12 +38,12 @@ services:
       # ------------------------------------------------------------------------
       # External PostgreSQL Database (Supabase Free Tier)
       # ------------------------------------------------------------------------
-      # Render Free Web Services use IPv4. Connect via the Supabase Connection Pooler
-      # (aws-0-[region].pooler.supabase.com) on port 6543 (transaction) or 5432 (session).
+      # Render Free Web Services use IPv4. Connect via the Supabase Session Pooler
+      # (aws-*-ap-south-1.pooler.supabase.com) on port 5432.
       - key: DB_HOST
-        sync: false # e.g. aws-0-ap-south-1.pooler.supabase.com (Entered in Render Dashboard)
+        sync: false # e.g. aws-1-ap-south-1.pooler.supabase.com (Entered in Render Dashboard)
       - key: DB_PORT
-        value: "6543" # Supabase connection pooler port (IPv4 compatible)
+        value: "5432" # Supabase Session Pooler port (IPv4 compatible)
       - key: DB_NAME
         value: "postgres" # Standard Supabase database name
       - key: DB_USERNAME
