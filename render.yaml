@@ -67,10 +67,10 @@ services:
 
       # Production CORS: Restrict to the CareerIQ Render Static Site URL
       - key: CORS_ALLOWED_ORIGINS
-        value: "https://careeriq-frontend.onrender.com"
+        value: "https://careeriq-frontend-a984.onrender.com"
       # Production Frontend Base URL (used for password-reset email links and client notifications)
       - key: FRONTEND_URL
-        value: "https://careeriq-frontend.onrender.com"
+        value: "https://careeriq-frontend-a984.onrender.com"
 
       # External APIs (Free Developer Tiers — Zero Card Required)
       - key: GEMINI_API_KEY
