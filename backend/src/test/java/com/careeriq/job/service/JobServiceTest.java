@@ -67,7 +67,7 @@ class JobServiceTest {
     @DisplayName("Should list jobs matching search criteria")
     void testGetJobs() {
         when(authService.getRequiredCurrentUserEntity()).thenReturn(sampleUser);
-        when(jobRepository.searchUserJobs(eq(1L), any(), any(), any(), any())).thenReturn(List.of(sampleJob));
+        when(jobRepository.searchUserJobs(eq(1L), any(), any(), any(), any(), any())).thenReturn(List.of(sampleJob));
 
         List<JobDto> jobs = jobService.getJobs("Java", "Remote", null, null);
 

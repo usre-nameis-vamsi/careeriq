@@ -48,6 +48,25 @@ public class User {
     @Column(name = "reset_token_expiry")
     private OffsetDateTime resetTokenExpiry;
 
+    @JsonIgnore
+    @Column(name = "otp_hash")
+    private String otpHash;
+
+    @Column(name = "otp_expiry")
+    private OffsetDateTime otpExpiry;
+
+    @Column(name = "otp_attempts")
+    private Integer otpAttempts = 0;
+
+    @Column(name = "otp_last_sent_at")
+    private OffsetDateTime otpLastSentAt;
+
+    @Column(name = "auth_provider")
+    private String authProvider = "LOCAL";
+
+    @Column(name = "provider_id")
+    private String providerId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -151,6 +170,54 @@ public class User {
 
     public void setResetTokenExpiry(OffsetDateTime resetTokenExpiry) {
         this.resetTokenExpiry = resetTokenExpiry;
+    }
+
+    public String getOtpHash() {
+        return otpHash;
+    }
+
+    public void setOtpHash(String otpHash) {
+        this.otpHash = otpHash;
+    }
+
+    public OffsetDateTime getOtpExpiry() {
+        return otpExpiry;
+    }
+
+    public void setOtpExpiry(OffsetDateTime otpExpiry) {
+        this.otpExpiry = otpExpiry;
+    }
+
+    public Integer getOtpAttempts() {
+        return otpAttempts != null ? otpAttempts : 0;
+    }
+
+    public void setOtpAttempts(Integer otpAttempts) {
+        this.otpAttempts = otpAttempts;
+    }
+
+    public OffsetDateTime getOtpLastSentAt() {
+        return otpLastSentAt;
+    }
+
+    public void setOtpLastSentAt(OffsetDateTime otpLastSentAt) {
+        this.otpLastSentAt = otpLastSentAt;
+    }
+
+    public String getAuthProvider() {
+        return authProvider != null ? authProvider : "LOCAL";
+    }
+
+    public void setAuthProvider(String authProvider) {
+        this.authProvider = authProvider != null ? authProvider : "LOCAL";
+    }
+
+    public String getProviderId() {
+        return providerId;
+    }
+
+    public void setProviderId(String providerId) {
+        this.providerId = providerId;
     }
 
     public OffsetDateTime getCreatedAt() {

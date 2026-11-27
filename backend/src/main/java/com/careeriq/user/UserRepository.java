@@ -26,4 +26,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByMobileNumber(String mobileNumber);
 
     Optional<User> findByResetPasswordToken(String resetPasswordToken);
+
+    Optional<User> findByAuthProviderAndProviderId(String authProvider, String providerId);
+
+    Optional<User> findByEmailAndAuthProvider(String email, String authProvider);
 }

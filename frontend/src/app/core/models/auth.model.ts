@@ -56,6 +56,42 @@ export interface ResetPasswordRequest {
   confirmPassword?: string;
 }
 
+export interface OtpVerificationRequest {
+  identifier: string;
+  otp: string;
+}
+
+export interface OtpRequestResponse {
+  status: string;
+  message: string;
+  destination?: string;
+  deliveryMethod?: string;
+  cooldownSeconds?: number;
+  expirationMinutes?: number;
+}
+
+export interface OtpResetPasswordRequest {
+  resetToken: string;
+  newPassword: string;
+  confirmPassword?: string;
+}
+
+export interface OAuthProviderStatus {
+  enabled: boolean;
+  configured: boolean;
+}
+
+export interface OAuthStatusResponse {
+  google: OAuthProviderStatus;
+  github: OAuthProviderStatus;
+}
+
+export interface OAuthUrlResponse {
+  authorizationUrl: string;
+  provider: string;
+  state: string;
+}
+
 export interface UserProfileFull {
   id: number;
   email: string;

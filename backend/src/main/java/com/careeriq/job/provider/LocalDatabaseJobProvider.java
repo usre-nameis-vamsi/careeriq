@@ -74,9 +74,9 @@ public class LocalDatabaseJobProvider implements JobProvider {
 
         List<Job> matched;
         if (user != null) {
-            matched = jobRepository.searchUserJobs(user.getId(), criteria.query(), criteria.employmentType(), criteria.location(), criteria.experienceLevel());
+            matched = jobRepository.searchUserJobs(user.getId(), criteria.query(), criteria.workArrangement(), criteria.employmentType(), criteria.location(), criteria.experienceLevel());
         } else {
-            matched = jobRepository.searchJobs(criteria.query(), criteria.employmentType(), criteria.location(), criteria.experienceLevel());
+            matched = jobRepository.searchJobs(criteria.query(), criteria.workArrangement(), criteria.employmentType(), criteria.location(), criteria.experienceLevel());
         }
 
         Set<Long> savedIds = new HashSet<>();

@@ -72,7 +72,31 @@ services:
       - key: FRONTEND_URL
         value: "https://careeriq-frontend-a984.onrender.com"
 
+      # ------------------------------------------------------------------------
+      # Production Email Delivery (SMTP — Zero-Cost Gmail / Brevo / SendGrid)
+      # ------------------------------------------------------------------------
+      - key: SPRING_MAIL_HOST
+        sync: false # e.g. smtp.gmail.com or smtp-relay.brevo.com (Render Dashboard)
+      - key: SPRING_MAIL_PORT
+        value: "587"
+      - key: SPRING_MAIL_USERNAME
+        sync: false # e.g. your-email@gmail.com (Render Dashboard)
+      - key: SPRING_MAIL_PASSWORD
+        sync: false # e.g. 16-character Google App Password (Render Dashboard Secret)
+      - key: APP_MAIL_FROM
+        sync: false # e.g. CareerIQ <your-email@gmail.com> (Render Dashboard)
+
       # External APIs (Free Developer Tiers — Zero Card Required)
+      - key: OAUTH_REDIRECT_BASE_URI
+        value: "https://careeriq-backend-s16j.onrender.com"
+      - key: GOOGLE_CLIENT_ID
+        sync: false # Google Cloud Console OAuth 2.0 Web Client ID (Entered in Render Dashboard)
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false # Google Cloud Console OAuth 2.0 Web Client Secret (Entered in Render Dashboard)
+      - key: GITHUB_CLIENT_ID
+        sync: false # GitHub OAuth App Client ID (Entered in Render Dashboard)
+      - key: GITHUB_CLIENT_SECRET
+        sync: false # GitHub OAuth App Client Secret (Entered in Render Dashboard)
       - key: GEMINI_API_KEY
         sync: false # Google AI Studio free tier key (Entered in Render Dashboard)
       - key: GEMINI_MODEL

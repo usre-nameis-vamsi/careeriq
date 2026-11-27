@@ -185,7 +185,7 @@ class JobSearchManualQueryIntegrationTest {
         JobPosting javaJob = createJobPosting(null, "rem-1", "Remotive Live Remote API", "Senior Java Developer", "SpringCorp", "https://remotive.com/jobs/1");
         JobSearchResponse remotiveResp = new JobSearchResponse(List.of(javaJob), 1, 1, 12, 1, "Remotive Live Remote API", "Java Developer", true, Instant.now());
         when(remotiveProvider.searchJobs(any(JobSearchCriteria.class))).thenReturn(remotiveResp);
-        when(jobRepository.searchUserJobs(eq(77L), eq("Java Developer"), any(), any(), any())).thenReturn(List.of());
+        when(jobRepository.searchUserJobs(eq(77L), eq("Java Developer"), any(), any(), any(), any())).thenReturn(List.of());
 
         mockMvc.perform(get("/api/jobs/search")
                         .param("query", "Java Developer")
@@ -217,7 +217,7 @@ class JobSearchManualQueryIntegrationTest {
         JobPosting job = createJobPosting(null, "rem-2", "Remotive Live Remote API", "Cloud Architect", "CloudCorp", "https://remotive.com/jobs/2");
         when(remotiveProvider.searchJobs(any(JobSearchCriteria.class)))
                 .thenReturn(new JobSearchResponse(List.of(job), 1, 1, 12, 1, "Remotive Live Remote API", "Cloud Architect", true, Instant.now()));
-        when(jobRepository.searchUserJobs(eq(77L), eq("Cloud Architect"), any(), any(), any())).thenReturn(List.of());
+        when(jobRepository.searchUserJobs(eq(77L), eq("Cloud Architect"), any(), any(), any(), any())).thenReturn(List.of());
 
         // Perform search - searchHistoryService uses REQUIRES_NEW, so it operates independently
         mockMvc.perform(get("/api/jobs/search")
@@ -240,7 +240,7 @@ class JobSearchManualQueryIntegrationTest {
         JobPosting job1 = createJobPosting(null, "rem-3", "Remotive Live Remote API", "Software Engineer", "BigTech", "https://remotive.com/jobs/3");
         when(remotiveProvider.searchJobs(any(JobSearchCriteria.class)))
                 .thenReturn(new JobSearchResponse(List.of(job1), 1, 1, 50, 1, "Remotive Live Remote API", "engineer", true, Instant.now()));
-        when(jobRepository.searchUserJobs(any(), any(), any(), any(), any())).thenReturn(List.of());
+        when(jobRepository.searchUserJobs(any(), any(), any(), any(), any(), any())).thenReturn(List.of());
         when(snapshotRepository.findFirstByOrderByLastRefreshedAtDesc()).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/jobs/market/overview")
@@ -263,7 +263,7 @@ class JobSearchManualQueryIntegrationTest {
         JobPosting job = createJobPosting(null, "rem-4", "Remotive Live Remote API", "Senior Python Engineer", "PyCorp", "https://remotive.com/jobs/4");
         when(remotiveProvider.searchJobs(any(JobSearchCriteria.class)))
                 .thenReturn(new JobSearchResponse(List.of(job), 1, 1, 50, 1, "Remotive Live Remote API", "engineer", true, Instant.now()));
-        when(jobRepository.searchUserJobs(any(), any(), any(), any(), any())).thenReturn(List.of());
+        when(jobRepository.searchUserJobs(any(), any(), any(), any(), any(), any())).thenReturn(List.of());
         when(snapshotRepository.findFirstByOrderByLastRefreshedAtDesc()).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/jobs/market/skills")
@@ -285,7 +285,7 @@ class JobSearchManualQueryIntegrationTest {
         JobPosting job = createJobPosting(null, "rem-5", "Remotive Live Remote API", "Full Stack Developer", "WebCorp", "https://remotive.com/jobs/5");
         when(remotiveProvider.searchJobs(any(JobSearchCriteria.class)))
                 .thenReturn(new JobSearchResponse(List.of(job), 1, 1, 50, 1, "Remotive Live Remote API", "developer", true, Instant.now()));
-        when(jobRepository.searchUserJobs(any(), any(), any(), any(), any())).thenReturn(List.of());
+        when(jobRepository.searchUserJobs(any(), any(), any(), any(), any(), any())).thenReturn(List.of());
         when(snapshotRepository.findFirstByOrderByLastRefreshedAtDesc()).thenReturn(Optional.empty());
 
         // Invoke overview
@@ -309,7 +309,7 @@ class JobSearchManualQueryIntegrationTest {
         JobPosting javaJob = createJobPosting(null, "rem-6", "Remotive Live Remote API", "Java Architect", "ApexTech", "https://remotive.com/jobs/6");
         JobSearchResponse remotiveResp = new JobSearchResponse(List.of(javaJob), 1, 1, 12, 1, "Remotive Live Remote API", "Java", true, Instant.now());
         when(remotiveProvider.searchJobs(any(JobSearchCriteria.class))).thenReturn(remotiveResp);
-        when(jobRepository.searchUserJobs(eq(77L), any(), any(), any(), any())).thenReturn(List.of());
+        when(jobRepository.searchUserJobs(eq(77L), any(), any(), any(), any(), any())).thenReturn(List.of());
 
         // Simulate database failure during history recording (e.g. read-only replica error or lock timeout)
         when(searchHistoryRepository.save(any(JobSearchHistory.class)))
@@ -344,7 +344,7 @@ class JobSearchManualQueryIntegrationTest {
         localJob.setEmploymentType("Full-time");
         localJob.setExperienceLevel("Mid-Senior");
         localJob.setPostedDate(Instant.now());
-        when(jobRepository.searchUserJobs(eq(77L), eq("Java Developer"), any(), any(), any()))
+        when(jobRepository.searchUserJobs(eq(77L), eq("Java Developer"), any(), any(), any(), any()))
                 .thenReturn(List.of(localJob));
 
         mockMvc.perform(get("/api/jobs/search")
@@ -403,7 +403,7 @@ class JobSearchManualQueryIntegrationTest {
         localJob.setDescription("Spring Boot services");
         localJob.setEmploymentType("Full-time");
         localJob.setPostedDate(Instant.now());
-        when(jobRepository.searchUserJobs(eq(77L), eq("Java"), any(), any(), any()))
+        when(jobRepository.searchUserJobs(eq(77L), eq("Java"), any(), any(), any(), any()))
                 .thenReturn(List.of(localJob));
 
         mockMvc.perform(get("/api/jobs/search")
@@ -441,7 +441,7 @@ class JobSearchManualQueryIntegrationTest {
                 .andExpect(jsonPath("$.providerAttribution").value("Remotive Live Remote API"))
                 .andExpect(jsonPath("$.isLiveFeed").value(true));
 
-        verify(jobRepository, never()).searchUserJobs(any(), any(), any(), any(), any());
+        verify(jobRepository, never()).searchUserJobs(any(), any(), any(), any(), any(), any());
     }
 
     // =========================================================================
@@ -454,7 +454,7 @@ class JobSearchManualQueryIntegrationTest {
         JobPosting job = createJobPosting(null, "rem-11", "Remotive Live Remote API", "Full Stack Developer", "OmniCorp", "https://remotive.com/jobs/11");
         JobSearchResponse remotiveResp = new JobSearchResponse(List.of(job), 1, 1, 12, 1, "Remotive Live Remote API", "", true, Instant.now());
         when(remotiveProvider.searchJobs(any(JobSearchCriteria.class))).thenReturn(remotiveResp);
-        when(jobRepository.searchUserJobs(eq(77L), any(), any(), any(), any())).thenReturn(List.of());
+        when(jobRepository.searchUserJobs(eq(77L), any(), any(), any(), any(), any())).thenReturn(List.of());
 
         mockMvc.perform(get("/api/jobs/search")
                         .param("query", "")
@@ -478,7 +478,7 @@ class JobSearchManualQueryIntegrationTest {
         JobPosting job = createJobPosting(null, "rem-12", "Remotive Live Remote API", "Concurrent Engineer", "ScaleCorp", "https://remotive.com/jobs/12");
         when(remotiveProvider.searchJobs(any(JobSearchCriteria.class)))
                 .thenReturn(new JobSearchResponse(List.of(job), 1, 1, 12, 1, "Remotive", "Concurrent", true, Instant.now()));
-        when(jobRepository.searchUserJobs(any(), any(), any(), any(), any())).thenReturn(List.of());
+        when(jobRepository.searchUserJobs(any(), any(), any(), any(), any(), any())).thenReturn(List.of());
 
         int threadCount = 10;
         ExecutorService executor = Executors.newFixedThreadPool(threadCount);

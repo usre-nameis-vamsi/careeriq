@@ -148,6 +148,8 @@ public class RemotiveJobProvider implements JobProvider {
         String cacheKey = (criteria.query() != null ? criteria.query().trim().toLowerCase() : "")
                 + "|" + (criteria.location() != null ? criteria.location().trim().toLowerCase() : "")
                 + "|" + criteria.workArrangement()
+                + "|" + criteria.employmentType()
+                + "|" + criteria.experienceLevel()
                 + "|" + criteria.page()
                 + "|" + criteria.limit();
 
@@ -309,7 +311,7 @@ public class RemotiveJobProvider implements JobProvider {
 
         if (criteria.workArrangement() != null && !"ALL".equalsIgnoreCase(criteria.workArrangement())) {
             // Remotive is 100% remote
-            if ("ONSITE".equalsIgnoreCase(criteria.workArrangement())) {
+            if ("ONSITE".equalsIgnoreCase(criteria.workArrangement()) || "HYBRID".equalsIgnoreCase(criteria.workArrangement())) {
                 return false;
             }
         }
@@ -321,6 +323,24 @@ public class RemotiveJobProvider implements JobProvider {
             if (reqType.contains("contract") && !jt.contains("contract") && !jt.contains("freelance")) return false;
             if (reqType.contains("intern") && !jt.contains("intern")) return false;
             if (reqType.contains("part") && !jt.contains("part")) return false;
+        }
+
+        if (criteria.experienceLevel() != null && !"ALL".equalsIgnoreCase(criteria.experienceLevel())) {
+            String exp = criteria.experienceLevel().toLowerCase().trim();
+            String title = job.title != null ? job.title.toLowerCase() : "";
+            if (exp.contains("fresher") || exp.contains("entry") || exp.equals("0-1") || exp.equals("1-2")) {
+                if (title.contains("senior") || title.contains("sr.") || title.contains("lead") || title.contains("architect") || title.contains("principal") || title.contains("staff") || title.contains("manager")) {
+                    return false;
+                }
+            } else if (exp.contains("senior")) {
+                if (!title.contains("senior") && !title.contains("sr.") && !title.contains("lead") && !title.contains("staff") && !title.contains("principal")) {
+                    return false;
+                }
+            } else if (exp.contains("lead")) {
+                if (!title.contains("lead") && !title.contains("architect") && !title.contains("principal") && !title.contains("director") && !title.contains("manager")) {
+                    return false;
+                }
+            }
         }
 
         if (criteria.location() != null && !criteria.location().isBlank() && !"ALL".equalsIgnoreCase(criteria.location())) {

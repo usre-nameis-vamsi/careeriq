@@ -364,6 +364,11 @@ export class JobsComponent implements OnInit, OnDestroy {
     });
   }
 
+  onFilterChange(): void {
+    this.currentPage = 1;
+    this.executeSearch(1);
+  }
+
   resetFilters(): void {
     this.searchQuery = '';
     this.searchLocation = 'India';

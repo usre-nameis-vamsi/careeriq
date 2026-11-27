@@ -64,6 +64,65 @@ class SmtpEmailServiceTest {
     }
 
     @Test
+    @DisplayName("Should successfully construct and send password reset OTP when mail sender is configured")
+    void testSendPasswordResetOtpSuccess() {
+        when(mailSenderProvider.getIfAvailable()).thenReturn(mailSender);
+
+        SmtpEmailService service = new SmtpEmailService(
+                mailSenderProvider,
+                "noreply@careeriq.com",
+                "https://careeriq.onrender.com"
+        );
+
+        boolean result = service.sendPasswordResetOtp("user@example.com", "Jane Doe", "654321", 10);
+        assertTrue(result);
+
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+
+        SimpleMailMessage msg = captor.getValue();
+        assertEquals("noreply@careeriq.com", msg.getFrom());
+        assertArrayEquals(new String[]{"user@example.com"}, msg.getTo());
+        assertEquals("CareerIQ — Your Password Reset Verification Code", msg.getSubject());
+        assertNotNull(msg.getText());
+        assertTrue(msg.getText().contains("654321"));
+        assertTrue(msg.getText().contains("10 minutes"));
+    }
+
+    @Test
+    @DisplayName("Should return false when mail sender is not configured for OTP")
+    void testSendPasswordResetOtpUnconfigured() {
+        when(mailSenderProvider.getIfAvailable()).thenReturn(null);
+
+        SmtpEmailService service = new SmtpEmailService(
+                mailSenderProvider,
+                "noreply@careeriq.com",
+                "http://localhost:4200"
+        );
+
+        assertFalse(service.isConfigured());
+        boolean result = service.sendPasswordResetOtp("user@example.com", "Jane Doe", "654321", 10);
+        assertFalse(result);
+    }
+
+    @Test
+    @DisplayName("Should gracefully catch MailAuthenticationException and return false")
+    void testSendPasswordResetOtpAuthFailure() {
+        when(mailSenderProvider.getIfAvailable()).thenReturn(mailSender);
+        doThrow(new org.springframework.mail.MailAuthenticationException("Bad credentials"))
+                .when(mailSender).send(any(SimpleMailMessage.class));
+
+        SmtpEmailService service = new SmtpEmailService(
+                mailSenderProvider,
+                "noreply@careeriq.com",
+                "http://localhost:4200"
+        );
+
+        boolean result = service.sendPasswordResetOtp("user@example.com", "Jane Doe", "654321", 10);
+        assertFalse(result);
+    }
+
+    @Test
     @DisplayName("Should ignore dispatch when recipient email or token is null or blank")
     void testSendPasswordResetEmailInvalidInput() {
         SmtpEmailService service = new SmtpEmailService(

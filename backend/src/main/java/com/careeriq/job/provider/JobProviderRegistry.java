@@ -119,13 +119,18 @@ public class JobProviderRegistry {
         // Apply deduplication and freshness status check
         List<JobPosting> deduplicated = freshnessService.deduplicate(combined);
 
+        // Filter by user search criteria (Work Arrangement, Employment Type, Experience Level)
+        List<JobPosting> criteriaFiltered = deduplicated.stream()
+                .filter(j -> matchesCriteria(j, criteria))
+                .toList();
+
         // Enrich with user saved/applied state if authenticated
         User currentUser = null;
         try {
             currentUser = authService.getRequiredCurrentUserEntity();
         } catch (Exception ignored) {}
 
-        List<JobPosting> enriched = enrichWithUserState(deduplicated, currentUser);
+        List<JobPosting> enriched = enrichWithUserState(criteriaFiltered, currentUser);
 
         int totalResults = targetTotalResults > 0 ? targetTotalResults : enriched.size();
         int totalPages = targetTotalPages > 0 ? targetTotalPages : (int) Math.ceil((double) totalResults / criteria.limit());
@@ -272,6 +277,82 @@ public class JobProviderRegistry {
                     applied
             );
         }).toList();
+    }
+
+    public static boolean matchesCriteria(JobPosting job, JobSearchCriteria criteria) {
+        if (job == null || criteria == null) return true;
+
+        // Work Arrangement check
+        if (criteria.workArrangement() != null && !criteria.workArrangement().isBlank() && !"ALL".equalsIgnoreCase(criteria.workArrangement())) {
+            String targetArr = criteria.workArrangement().toUpperCase().trim();
+            String jobArr = job.workArrangement() != null ? job.workArrangement().toUpperCase().trim() : "";
+            String jobLoc = job.location() != null ? job.location().toUpperCase().trim() : "";
+
+            if ("REMOTE".equals(targetArr)) {
+                if (!"REMOTE".equals(jobArr) && !jobLoc.contains("REMOTE")) {
+                    return false;
+                }
+            } else if ("HYBRID".equals(targetArr)) {
+                if (!"HYBRID".equals(jobArr) && !jobLoc.contains("HYBRID")) {
+                    return false;
+                }
+            } else if ("ONSITE".equals(targetArr)) {
+                if (!"ONSITE".equals(jobArr) && !"ON-SITE".equals(jobArr) && !"IN_OFFICE".equals(jobArr)) {
+                    if ("REMOTE".equals(jobArr) || "HYBRID".equals(jobArr) || jobLoc.contains("REMOTE") || jobLoc.contains("HYBRID")) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        // Employment Type check
+        if (criteria.employmentType() != null && !criteria.employmentType().isBlank() && !"ALL".equalsIgnoreCase(criteria.employmentType())) {
+            String targetType = criteria.employmentType().toLowerCase().trim();
+            String jobType = job.employmentType() != null ? job.employmentType().toLowerCase().trim() : "";
+            String jobTitle = job.title() != null ? job.title().toLowerCase().trim() : "";
+
+            if (targetType.contains("full")) {
+                if (!jobType.contains("full")) return false;
+            } else if (targetType.contains("part")) {
+                if (!jobType.contains("part")) return false;
+            } else if (targetType.contains("intern") || targetType.contains("trainee") || targetType.contains("apprentice")) {
+                if (!jobType.contains("intern") && !jobType.contains("trainee") && !jobType.contains("apprentice") &&
+                    !jobTitle.contains("intern") && !jobTitle.contains("trainee") && !jobTitle.contains("apprentice")) {
+                    return false;
+                }
+            } else if (targetType.contains("contract") || targetType.contains("freelance")) {
+                if (!jobType.contains("contract") && !jobType.contains("freelance")) return false;
+            } else if (!jobType.contains(targetType)) {
+                return false;
+            }
+        }
+
+        // Experience Level check
+        if (criteria.experienceLevel() != null && !criteria.experienceLevel().isBlank() && !"ALL".equalsIgnoreCase(criteria.experienceLevel())) {
+            String targetExp = criteria.experienceLevel().toLowerCase().trim();
+            String jobExp = job.experienceLevel() != null ? job.experienceLevel().toLowerCase().trim() : "";
+            String jobTitle = job.title() != null ? job.title().toLowerCase().trim() : "";
+
+            if (targetExp.contains("fresher") || targetExp.contains("entry") || targetExp.equals("0-1") || targetExp.equals("1-2")) {
+                if (jobExp.contains("senior") || jobExp.contains("lead") || jobTitle.contains("senior") || jobTitle.contains("sr.") || jobTitle.contains("lead") || jobTitle.contains("architect") || jobTitle.contains("principal") || jobTitle.contains("staff")) {
+                    return false;
+                }
+            } else if (targetExp.contains("senior")) {
+                if (!jobExp.contains("senior") && !jobExp.contains("lead") && !jobTitle.contains("senior") && !jobTitle.contains("sr.") && !jobTitle.contains("lead") && !jobTitle.contains("staff") && !jobTitle.contains("principal")) {
+                    return false;
+                }
+            } else if (targetExp.contains("lead")) {
+                if (!jobExp.contains("lead") && !jobTitle.contains("lead") && !jobTitle.contains("architect") && !jobTitle.contains("principal") && !jobTitle.contains("director") && !jobTitle.contains("manager")) {
+                    return false;
+                }
+            } else if (targetExp.contains("mid")) {
+                if (jobExp.contains("fresher") || jobTitle.contains("intern") || jobTitle.contains("junior")) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private String normalizeUrl(String url) {

@@ -9,6 +9,8 @@ import com.careeriq.job.repository.SavedJobRepository;
 import com.careeriq.resume.repository.ResumeRepository;
 import com.careeriq.security.dto.*;
 import com.careeriq.user.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -24,6 +26,8 @@ import java.util.UUID;
 
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
@@ -44,6 +48,9 @@ public class AuthService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.careeriq.security.service.EmailService emailService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private OtpProperties otpProperties = new OtpProperties();
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
@@ -83,6 +90,10 @@ public class AuthService {
 
     public void setEmailService(com.careeriq.security.service.EmailService emailService) {
         this.emailService = emailService;
+    }
+
+    public void setOtpProperties(OtpProperties otpProperties) {
+        this.otpProperties = otpProperties != null ? otpProperties : new OtpProperties();
     }
 
     @Transactional
@@ -236,55 +247,240 @@ public class AuthService {
     }
 
     @Transactional
-    public Map<String, String> forgotPassword(ForgotPasswordRequest request) {
-        String identifier = request.getIdentifier().trim();
+    public Map<String, Object> requestPasswordResetOtp(ForgotPasswordRequest request) {
+        String identifier = request.getIdentifier() != null ? request.getIdentifier().trim() : "";
+        if (identifier.isBlank()) {
+            throw new IllegalArgumentException("Email address or registered mobile number is required.");
+        }
+
+        OtpProperties props = otpProperties != null ? otpProperties : new OtpProperties();
+        boolean emailConfigured = emailService != null && emailService.isConfigured();
+
+        // If email service is not configured on the host, fail gracefully with clear delivery status
+        // while preserving generic messaging to defend against account enumeration
+        if (!emailConfigured) {
+            log.warn("[AUTH_OTP_BLOCKED] Password reset OTP requested, but email delivery service is not configured (SPRING_MAIL_HOST is unset).");
+            return Map.of(
+                    "status", "DELIVERY_FAILED",
+                    "deliveryMethod", "UNAVAILABLE",
+                    "message", "Email verification service is not configured on this server. Please set up SMTP credentials or contact support.",
+                    "cooldownSeconds", 0L,
+                    "expirationMinutes", props.getExpirationMinutes()
+            );
+        }
+
         User user = userRepository.findByIdentifier(identifier).orElse(null);
 
         if (user != null) {
-            String token = UUID.randomUUID().toString();
-            user.setResetPasswordToken(token);
-            user.setResetTokenExpiry(OffsetDateTime.now().plusHours(1));
-            userRepository.save(user);
-
-            if (emailService != null) {
-                emailService.sendPasswordResetEmail(user.getEmail(), user.getFullName(), token);
+            // Check resend cooldown
+            int cooldownSeconds = props.getResendCooldownSeconds();
+            if (user.getOtpLastSentAt() != null) {
+                long elapsedSeconds = java.time.Duration.between(user.getOtpLastSentAt(), OffsetDateTime.now()).toSeconds();
+                if (elapsedSeconds < cooldownSeconds) {
+                    long remaining = cooldownSeconds - elapsedSeconds;
+                    return Map.of(
+                            "status", "COOLDOWN",
+                            "message", "Please wait " + remaining + " seconds before requesting a new verification code.",
+                            "cooldownSeconds", remaining
+                    );
+                }
             }
 
-            boolean isProd = JwtTokenProvider.isProductionEnvironment(env);
-            if (!isProd) {
+            boolean isMobile = !identifier.contains("@") && identifier.matches("^[+0-9\\s\\-\\(\\)]{7,25}$");
+            if (isMobile && (user.getEmail() == null || user.getEmail().isBlank())) {
                 return Map.of(
-                    "message", "If an account with this identifier exists, password reset instructions have been generated.",
-                    "resetToken", token
+                        "status", "UNSUPPORTED",
+                        "message", "SMS recovery is currently unavailable because SMS delivery is not configured on this server. Please use your registered email address."
                 );
             }
+
+            // Generate secure 6-digit numeric OTP (Never log or store in plaintext!)
+            java.security.SecureRandom random = new java.security.SecureRandom();
+            int code = 100000 + random.nextInt(900000);
+            String otp = String.valueOf(code);
+
+            // Attempt delivery via configured email service
+            boolean dispatched = emailService.sendPasswordResetOtp(user.getEmail(), user.getFullName(), otp, props.getExpirationMinutes());
+            if (!dispatched) {
+                log.error("[AUTH_OTP_DISPATCH_FAILED] Email provider reported delivery failure for password reset OTP.");
+                return Map.of(
+                        "status", "DELIVERY_FAILED",
+                        "deliveryMethod", "EMAIL",
+                        "message", "Unable to dispatch verification email at this time. Please verify service configuration or try again later.",
+                        "cooldownSeconds", 0L,
+                        "expirationMinutes", props.getExpirationMinutes()
+                );
+            }
+
+            // Store BCrypt hash of OTP only after verified dispatch
+            user.setOtpHash(passwordEncoder.encode(otp));
+            user.setOtpExpiry(OffsetDateTime.now().plusMinutes(props.getExpirationMinutes()));
+            user.setOtpAttempts(0);
+            user.setOtpLastSentAt(OffsetDateTime.now());
+            userRepository.save(user);
+
+            String maskedEmail = maskEmail(user.getEmail());
+            String deliveryMethod = isMobile ? "EMAIL_FALLBACK" : "EMAIL";
+            String message = isMobile
+                    ? "SMS service is not configured on this server. A verification code has been dispatched to your registered email (" + maskedEmail + ")."
+                    : "A 6-digit verification code has been dispatched to " + maskedEmail + ".";
+
+            return Map.of(
+                    "status", "SENT",
+                    "deliveryMethod", deliveryMethod,
+                    "destination", maskedEmail,
+                    "cooldownSeconds", (long) cooldownSeconds,
+                    "expirationMinutes", props.getExpirationMinutes(),
+                    "message", message
+            );
         }
 
+        // Never reveal whether an account exists through the recovery response
         return Map.of(
-            "message", "If an account with this identifier exists, password reset instructions have been generated."
+                "status", "SENT",
+                "deliveryMethod", "EMAIL",
+                "destination", maskIdentifier(identifier),
+                "cooldownSeconds", (long) props.getResendCooldownSeconds(),
+                "expirationMinutes", props.getExpirationMinutes(),
+                "message", "If an account with this identifier exists, a 6-digit verification code has been dispatched."
         );
     }
 
     @Transactional
-    public Map<String, String> resetPassword(ResetPasswordRequest request) {
-        User user = userRepository.findByResetPasswordToken(request.getToken().trim())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired password reset token"));
+    public Map<String, Object> verifyOtp(OtpVerificationRequest request) {
+        String identifier = request.getIdentifier() != null ? request.getIdentifier().trim() : "";
+        String otp = request.getOtp() != null ? request.getOtp().trim() : "";
 
-        if (user.getResetTokenExpiry() == null || OffsetDateTime.now().isAfter(user.getResetTokenExpiry())) {
-            throw new IllegalArgumentException("Password reset token has expired. Please request a new one.");
+        if (identifier.isBlank() || otp.isBlank()) {
+            throw new IllegalArgumentException("Identifier and verification code are required.");
         }
 
-        if (request.getConfirmPassword() != null && !request.getConfirmPassword().isBlank()) {
-            if (!request.getNewPassword().equals(request.getConfirmPassword())) {
-                throw new IllegalArgumentException("New password and confirmation do not match");
+        User user = userRepository.findByIdentifier(identifier)
+                .orElseThrow(() -> new BadCredentialsException("Invalid verification code or identifier."));
+
+        if (user.getOtpHash() == null || user.getOtpExpiry() == null) {
+            throw new IllegalArgumentException("No active verification code found. Please request a new code.");
+        }
+
+        if (OffsetDateTime.now().isAfter(user.getOtpExpiry())) {
+            user.setOtpHash(null);
+            user.setOtpExpiry(null);
+            userRepository.save(user);
+            throw new IllegalArgumentException("Verification code has expired. Please request a new code.");
+        }
+
+        OtpProperties props = otpProperties != null ? otpProperties : new OtpProperties();
+        int attempts = user.getOtpAttempts() != null ? user.getOtpAttempts() : 0;
+        int maxAttempts = props.getMaxAttempts();
+
+        if (attempts >= maxAttempts) {
+            user.setOtpHash(null);
+            user.setOtpExpiry(null);
+            userRepository.save(user);
+            throw new IllegalArgumentException("Maximum verification attempts exceeded. Code has been invalidated. Please request a new code.");
+        }
+
+        if (!passwordEncoder.matches(otp, user.getOtpHash())) {
+            user.setOtpAttempts(attempts + 1);
+            userRepository.save(user);
+            int remaining = maxAttempts - (attempts + 1);
+            if (remaining <= 0) {
+                user.setOtpHash(null);
+                user.setOtpExpiry(null);
+                userRepository.save(user);
+                throw new BadCredentialsException("Invalid verification code. Maximum attempts exceeded; code has been invalidated.");
             }
+            throw new BadCredentialsException("Invalid verification code. " + remaining + " attempts remaining.");
+        }
+
+        // OTP verified successfully: issue single-use reset session token valid for 15 minutes
+        String resetToken = UUID.randomUUID().toString();
+        user.setResetPasswordToken(resetToken);
+        user.setResetTokenExpiry(OffsetDateTime.now().plusMinutes(15));
+        user.setOtpHash(null); // Consumed immediately
+        user.setOtpExpiry(null);
+        user.setOtpAttempts(0);
+        userRepository.save(user);
+
+        return Map.of(
+                "valid", true,
+                "resetToken", resetToken,
+                "message", "Verification code confirmed successfully. Please set your new password."
+        );
+    }
+
+    @Transactional
+    public Map<String, String> resetPasswordWithOtp(OtpResetPasswordRequest request) {
+        String token = request.getResetToken() != null ? request.getResetToken().trim() : "";
+        if (token.isBlank()) {
+            throw new IllegalArgumentException("Reset session token is missing.");
+        }
+
+        if (request.getNewPassword() == null || request.getNewPassword().length() < 6) {
+            throw new IllegalArgumentException("New password must be at least 6 characters.");
+        }
+
+        if (request.getConfirmPassword() == null || !request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new IllegalArgumentException("New password and confirmation do not match.");
+        }
+
+        User user = userRepository.findByResetPasswordToken(token)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired password reset session. Please request a new code."));
+
+        if (user.getResetTokenExpiry() == null || OffsetDateTime.now().isAfter(user.getResetTokenExpiry())) {
+            throw new IllegalArgumentException("Password reset session has expired. Please start over.");
+        }
+
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("New password cannot be the same as your current password.");
         }
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         user.setResetPasswordToken(null);
         user.setResetTokenExpiry(null);
+        user.setOtpHash(null);
+        user.setOtpExpiry(null);
+        user.setOtpAttempts(0);
         userRepository.save(user);
 
         return Map.of("message", "Password has been successfully reset. You may now sign in.");
+    }
+
+    @Transactional
+    public Map<String, String> forgotPassword(ForgotPasswordRequest request) {
+        Map<String, Object> otpRes = requestPasswordResetOtp(request);
+        return Map.of(
+                "status", String.valueOf(otpRes.getOrDefault("status", "SENT")),
+                "message", String.valueOf(otpRes.getOrDefault("message", "Instructions sent."))
+        );
+    }
+
+    @Transactional
+    public Map<String, String> resetPassword(ResetPasswordRequest request) {
+        return resetPasswordWithOtp(new OtpResetPasswordRequest(
+                request.getToken(),
+                request.getNewPassword(),
+                request.getConfirmPassword()
+        ));
+    }
+
+    public static String maskEmail(String email) {
+        if (email == null || !email.contains("@")) return "registered email";
+        String[] parts = email.split("@", 2);
+        String name = parts[0];
+        String domain = parts[1];
+        if (name.length() <= 2) {
+            return name.charAt(0) + "***@" + domain;
+        }
+        return name.substring(0, 2) + "***" + name.charAt(name.length() - 1) + "@" + domain;
+    }
+
+    public static String maskIdentifier(String id) {
+        if (id == null || id.isBlank()) return "registered account";
+        if (id.contains("@")) return maskEmail(id);
+        String digits = id.replaceAll("\\s+", "");
+        if (digits.length() <= 4) return "****";
+        return digits.substring(0, 2) + "****" + digits.substring(digits.length() - 2);
     }
 
     @Transactional(readOnly = true)

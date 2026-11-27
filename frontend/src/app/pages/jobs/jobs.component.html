@@ -153,7 +153,7 @@
         <div class="filter-row">
           <div class="filter-group">
             <label>Work Arrangement:</label>
-            <select [(ngModel)]="searchArrangement" name="searchArrangement" class="filter-select">
+            <select [(ngModel)]="searchArrangement" (change)="onFilterChange()" name="searchArrangement" class="filter-select">
               <option value="ALL">All Arrangements</option>
               <option value="REMOTE">Remote Only</option>
               <option value="HYBRID">Hybrid</option>
@@ -163,7 +163,7 @@
 
           <div class="filter-group">
             <label>Employment Type:</label>
-            <select [(ngModel)]="searchEmploymentType" name="searchEmploymentType" class="filter-select">
+            <select [(ngModel)]="searchEmploymentType" (change)="onFilterChange()" name="searchEmploymentType" class="filter-select">
               <option value="ALL">All Employment Types</option>
               <option value="Full-time">Full-time</option>
               <option value="Part-time">Part-time</option>
@@ -177,7 +177,7 @@
 
           <div class="filter-group">
             <label>Experience Level:</label>
-            <select [(ngModel)]="searchExperienceLevel" name="searchExperienceLevel" class="filter-select">
+            <select [(ngModel)]="searchExperienceLevel" (change)="onFilterChange()" name="searchExperienceLevel" class="filter-select">
               <option value="ALL">All Experience Levels</option>
               <option value="Fresher">Fresher / Graduate</option>
               <option value="Entry Level">Entry Level</option>
@@ -191,7 +191,7 @@
 
           <div class="filter-group">
             <label>Feed Provider:</label>
-            <select [(ngModel)]="searchProvider" name="searchProvider" class="filter-select">
+            <select [(ngModel)]="searchProvider" (change)="onFilterChange()" name="searchProvider" class="filter-select">
               <option value="all">Aggregated (All Providers)</option>
               <option value="remotive">Remotive Live Feed</option>
               <option value="adzuna">Adzuna India Search{{ isProviderConfigured('adzuna') ? '' : ' (Not Configured)' }}</option>

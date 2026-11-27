@@ -176,169 +176,301 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
 
         <div class="modal-body">
           <!-- 1. LOGIN FORM -->
-          <form *ngIf="authMode === 'LOGIN'" [formGroup]="loginForm" (ngSubmit)="submitLogin()">
-            <div class="form-group">
-              <label class="form-label" for="login-identifier">Email or Mobile Number *</label>
-              <input
-                id="login-identifier"
-                type="text"
-                class="form-control"
-                formControlName="identifier"
-                placeholder="name@careeriq.com or +1 555-0199">
-              <div *ngIf="loginForm.get('identifier')?.invalid && loginForm.get('identifier')?.touched" class="form-error">
-                Email or registered mobile number is required.
-              </div>
-            </div>
-
-            <div class="form-group" style="margin-top: 14px;">
-              <div class="label-with-action">
-                <label class="form-label" for="login-password">Password *</label>
-                <button type="button" class="btn-link-action" (click)="showPassword = !showPassword">
-                  {{ showPassword ? 'Hide' : 'Show' }}
-                </button>
-              </div>
-              <input
-                id="login-password"
-                [type]="showPassword ? 'text' : 'password'"
-                class="form-control"
-                formControlName="password"
-                placeholder="••••••••">
-              <div *ngIf="loginForm.get('password')?.invalid && loginForm.get('password')?.touched" class="form-error">
-                Password is required.
-              </div>
-            </div>
-
-            <div class="form-row-between" style="margin-top: 12px;">
-              <label class="checkbox-label font-sm">
-                <input type="checkbox" formControlName="rememberMe">
-                <span>Remember me</span>
-              </label>
-              <a href="javascript:void(0)" class="link-muted font-sm" (click)="setAuthMode('FORGOT')">
-                Forgot password?
-              </a>
-            </div>
-
-            <div class="modal-actions" style="margin-top: 22px;">
-              <button type="button" class="btn btn-secondary" (click)="closeAuthModal()">Cancel</button>
-              <button type="submit" class="btn btn-primary" [disabled]="loginForm.invalid || isAuthSubmitting">
-                <span>{{ isAuthSubmitting ? 'Authenticating...' : 'Sign In' }}</span>
+          <div *ngIf="authMode === 'LOGIN'">
+            <div class="social-auth-group">
+              <button type="button" class="btn-social" (click)="initiateOAuth('google')">
+                <svg viewBox="0 0 24 24" width="18" height="18">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
+                  <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+                </svg>
+                <span>Continue with Google</span>
+              </button>
+              <button type="button" class="btn-social" (click)="initiateOAuth('github')">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                </svg>
+                <span>Continue with GitHub</span>
               </button>
             </div>
-          </form>
-
-          <!-- 2. REGISTER FORM -->
-          <form *ngIf="authMode === 'REGISTER'" [formGroup]="registerForm" (ngSubmit)="submitRegister()">
-            <div class="form-group">
-              <label class="form-label" for="reg-fullname">Full Name *</label>
-              <input
-                id="reg-fullname"
-                type="text"
-                class="form-control"
-                formControlName="fullName"
-                placeholder="e.g. Alex Morgan">
-              <div *ngIf="registerForm.get('fullName')?.invalid && registerForm.get('fullName')?.touched" class="form-error">
-                Full name is required.
-              </div>
+            <div class="auth-divider">
+              <span>OR</span>
             </div>
 
-            <div class="form-row" style="margin-top: 12px;">
-              <div class="form-group flex-1">
-                <label class="form-label" for="reg-email">Email Address *</label>
+            <form [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+              <div class="form-group">
+                <label class="form-label" for="login-identifier">Email or Mobile Number *</label>
                 <input
-                  id="reg-email"
-                  type="email"
+                  id="login-identifier"
+                  type="text"
                   class="form-control"
-                  formControlName="email"
-                  placeholder="alex@careeriq.com">
-                <div *ngIf="registerForm.get('email')?.invalid && registerForm.get('email')?.touched" class="form-error">
-                  Valid email address is required.
+                  formControlName="identifier"
+                  placeholder="name@careeriq.com or +1 555-0199">
+                <div *ngIf="loginForm.get('identifier')?.invalid && loginForm.get('identifier')?.touched" class="form-error">
+                  Email or registered mobile number is required.
                 </div>
               </div>
 
-              <div class="form-group flex-1">
-                <label class="form-label" for="reg-mobile">Mobile Number (Optional)</label>
-                <input
-                  id="reg-mobile"
-                  type="tel"
-                  class="form-control"
-                  formControlName="mobileNumber"
-                  placeholder="+1 (555) 019-2834">
-              </div>
-            </div>
-
-            <div class="form-row" style="margin-top: 12px;">
-              <div class="form-group flex-1">
+              <div class="form-group" style="margin-top: 14px;">
                 <div class="label-with-action">
-                  <label class="form-label" for="reg-password">Password *</label>
-                  <button type="button" class="btn-link-action" (click)="showRegPassword = !showRegPassword">
-                    {{ showRegPassword ? 'Hide' : 'Show' }}
+                  <label class="form-label" for="login-password">Password *</label>
+                  <button type="button" class="btn-link-action" (click)="showPassword = !showPassword">
+                    {{ showPassword ? 'Hide' : 'Show' }}
                   </button>
                 </div>
                 <input
-                  id="reg-password"
-                  [type]="showRegPassword ? 'text' : 'password'"
+                  id="login-password"
+                  [type]="showPassword ? 'text' : 'password'"
                   class="form-control"
                   formControlName="password"
-                  placeholder="Min 6 characters">
-                <div *ngIf="registerForm.get('password')?.invalid && registerForm.get('password')?.touched" class="form-error">
-                  Password must be at least 6 characters.
+                  placeholder="••••••••">
+                <div *ngIf="loginForm.get('password')?.invalid && loginForm.get('password')?.touched" class="form-error">
+                  Password is required.
                 </div>
               </div>
 
-              <div class="form-group flex-1">
-                <label class="form-label" for="reg-confirm-password">Confirm Password *</label>
+              <div class="form-row-between" style="margin-top: 12px;">
+                <label class="checkbox-label font-sm">
+                  <input type="checkbox" formControlName="rememberMe">
+                  <span>Remember me</span>
+                </label>
+                <a href="javascript:void(0)" class="link-muted font-sm" (click)="setAuthMode('FORGOT')">
+                  Forgot password?
+                </a>
+              </div>
+
+              <div class="modal-actions" style="margin-top: 22px;">
+                <button type="button" class="btn btn-secondary" (click)="closeAuthModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" [disabled]="loginForm.invalid || isAuthSubmitting">
+                  <span>{{ isAuthSubmitting ? 'Authenticating...' : 'Sign In' }}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 2. REGISTER FORM -->
+          <div *ngIf="authMode === 'REGISTER'">
+            <div class="social-auth-group">
+              <button type="button" class="btn-social" (click)="initiateOAuth('google')">
+                <svg viewBox="0 0 24 24" width="18" height="18">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
+                  <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+                </svg>
+                <span>Continue with Google</span>
+              </button>
+              <button type="button" class="btn-social" (click)="initiateOAuth('github')">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                </svg>
+                <span>Continue with GitHub</span>
+              </button>
+            </div>
+            <div class="auth-divider">
+              <span>OR</span>
+            </div>
+
+            <form [formGroup]="registerForm" (ngSubmit)="submitRegister()">
+              <div class="form-group">
+                <label class="form-label" for="reg-fullname">Full Name *</label>
                 <input
-                  id="reg-confirm-password"
-                  [type]="showRegPassword ? 'text' : 'password'"
+                  id="reg-fullname"
+                  type="text"
+                  class="form-control"
+                  formControlName="fullName"
+                  placeholder="e.g. Alex Morgan">
+                <div *ngIf="registerForm.get('fullName')?.invalid && registerForm.get('fullName')?.touched" class="form-error">
+                  Full name is required.
+                </div>
+              </div>
+
+              <div class="form-row" style="margin-top: 12px;">
+                <div class="form-group flex-1">
+                  <label class="form-label" for="reg-email">Email Address *</label>
+                  <input
+                    id="reg-email"
+                    type="email"
+                    class="form-control"
+                    formControlName="email"
+                    placeholder="alex@careeriq.com">
+                  <div *ngIf="registerForm.get('email')?.invalid && registerForm.get('email')?.touched" class="form-error">
+                    Valid email address is required.
+                  </div>
+                </div>
+
+                <div class="form-group flex-1">
+                  <label class="form-label" for="reg-mobile">Mobile Number (Optional)</label>
+                  <input
+                    id="reg-mobile"
+                    type="tel"
+                    class="form-control"
+                    formControlName="mobileNumber"
+                    placeholder="+1 (555) 019-2834">
+                </div>
+              </div>
+
+              <div class="form-row" style="margin-top: 12px;">
+                <div class="form-group flex-1">
+                  <div class="label-with-action">
+                    <label class="form-label" for="reg-password">Password *</label>
+                    <button type="button" class="btn-link-action" (click)="showRegPassword = !showRegPassword">
+                      {{ showRegPassword ? 'Hide' : 'Show' }}
+                    </button>
+                  </div>
+                  <input
+                    id="reg-password"
+                    [type]="showRegPassword ? 'text' : 'password'"
+                    class="form-control"
+                    formControlName="password"
+                    placeholder="Min 6 characters">
+                  <div *ngIf="registerForm.get('password')?.invalid && registerForm.get('password')?.touched" class="form-error">
+                    Password must be at least 6 characters.
+                  </div>
+                </div>
+
+                <div class="form-group flex-1">
+                  <label class="form-label" for="reg-confirm-password">Confirm Password *</label>
+                  <input
+                    id="reg-confirm-password"
+                    [type]="showRegPassword ? 'text' : 'password'"
+                    class="form-control"
+                    formControlName="confirmPassword"
+                    placeholder="Re-enter password">
+                  <div *ngIf="registerForm.hasError('passwordMismatch') && registerForm.get('confirmPassword')?.touched" class="form-error">
+                    Passwords do not match.
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-top: 14px;">
+                <label class="checkbox-label font-sm">
+                  <input type="checkbox" formControlName="agreeTerms">
+                  <span>I agree to the CareerIQ terms of service & data isolation policies</span>
+                </label>
+                <div *ngIf="registerForm.get('agreeTerms')?.invalid && registerForm.get('agreeTerms')?.touched" class="form-error">
+                  You must accept the terms to create an account.
+                </div>
+              </div>
+
+              <div class="modal-actions" style="margin-top: 20px;">
+                <button type="button" class="btn btn-secondary" (click)="closeAuthModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" [disabled]="registerForm.invalid || isAuthSubmitting">
+                  <span>{{ isAuthSubmitting ? 'Creating Account...' : 'Create Account' }}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 3. FORGOT PASSWORD — OTP-BASED VERIFICATION FLOW -->
+          <div *ngIf="authMode === 'FORGOT'">
+            <!-- Step 1: Request OTP -->
+            <form *ngIf="recoveryStep === 'REQUEST'" [formGroup]="forgotForm" (ngSubmit)="submitOtpRequest()">
+              <p class="modal-desc">
+                Enter your registered email address or mobile number to receive a secure, time-limited 6-digit verification code.
+              </p>
+              <div class="form-group" style="margin-top: 14px;">
+                <label class="form-label" for="forgot-identifier">Registered Email or Mobile Number *</label>
+                <input
+                  id="forgot-identifier"
+                  type="text"
+                  class="form-control"
+                  formControlName="identifier"
+                  placeholder="name@careeriq.com or +1 555-0199">
+              </div>
+
+              <div class="modal-actions" style="margin-top: 22px;">
+                <button type="button" class="btn btn-secondary" (click)="setAuthMode('LOGIN')">Back to Sign In</button>
+                <button type="submit" class="btn btn-primary" [disabled]="forgotForm.invalid || isAuthSubmitting">
+                  <span>{{ isAuthSubmitting ? 'Sending Code...' : 'Send Verification Code' }}</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Step 2: Verify 6-digit OTP -->
+            <form *ngIf="recoveryStep === 'VERIFY'" [formGroup]="otpForm" (ngSubmit)="submitOtpVerify()">
+              <p class="modal-desc">
+                Please enter the 6-digit verification code sent for account: <strong>{{ recoveryIdentifier }}</strong>
+              </p>
+              <div *ngIf="isMobileNumber(recoveryIdentifier)" class="alert-banner info" style="margin: 12px 0; font-size: 0.8rem; padding: 8px 12px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 6px; color: #93c5fd;">
+                SMS gateway is unconfigured; the verification OTP has been securely routed to your registered account email.
+              </div>
+
+              <div class="form-group" style="margin-top: 14px;">
+                <label class="form-label" for="recovery-otp">Enter 6-Digit Code *</label>
+                <input
+                  id="recovery-otp"
+                  type="text"
+                  maxlength="6"
+                  class="form-control otp-input-field"
+                  formControlName="otp"
+                  placeholder="000000"
+                  autocomplete="one-time-code">
+                <div *ngIf="otpForm.get('otp')?.invalid && otpForm.get('otp')?.touched" class="form-error">
+                  Please enter a valid 6-digit numeric verification code.
+                </div>
+              </div>
+
+              <div class="resend-row">
+                <span>Didn't receive the code?</span>
+                <button
+                  type="button"
+                  class="btn-link-action"
+                  [disabled]="resendCooldown > 0 || isAuthSubmitting"
+                  (click)="resendOtp()">
+                  {{ resendCooldown > 0 ? ('Resend in ' + resendCooldown + 's') : 'Resend Code' }}
+                </button>
+              </div>
+
+              <div class="modal-actions" style="margin-top: 22px;">
+                <button type="button" class="btn btn-secondary" (click)="recoveryStep = 'REQUEST'">Back</button>
+                <button type="submit" class="btn btn-primary" [disabled]="otpForm.invalid || isAuthSubmitting">
+                  <span>{{ isAuthSubmitting ? 'Verifying...' : 'Verify Code' }}</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Step 3: Set New Password -->
+            <form *ngIf="recoveryStep === 'PASSWORD'" [formGroup]="newPasswordForm" (ngSubmit)="submitNewPasswordWithOtp()">
+              <p class="modal-desc">
+                Code verified! Enter your new password below.
+              </p>
+              <div class="form-group" style="margin-top: 14px;">
+                <label class="form-label" for="otp-new-password">New Password *</label>
+                <input
+                  id="otp-new-password"
+                  type="password"
+                  class="form-control"
+                  formControlName="newPassword"
+                  placeholder="Min 6 characters">
+                <div *ngIf="newPasswordForm.get('newPassword')?.invalid && newPasswordForm.get('newPassword')?.touched" class="form-error">
+                  Password must be at least 6 characters.
+                </div>
+                <span class="password-hint">Use 8+ characters with uppercase, lowercase, numbers, and symbols for best security.</span>
+              </div>
+
+              <div class="form-group" style="margin-top: 14px;">
+                <label class="form-label" for="otp-confirm-password">Confirm New Password *</label>
+                <input
+                  id="otp-confirm-password"
+                  type="password"
                   class="form-control"
                   formControlName="confirmPassword"
-                  placeholder="Re-enter password">
-                <div *ngIf="registerForm.hasError('passwordMismatch') && registerForm.get('confirmPassword')?.touched" class="form-error">
+                  placeholder="Re-enter new password">
+                <div *ngIf="newPasswordForm.hasError('passwordMismatch') && newPasswordForm.get('confirmPassword')?.touched" class="form-error">
                   Passwords do not match.
                 </div>
               </div>
-            </div>
 
-            <div class="form-group" style="margin-top: 14px;">
-              <label class="checkbox-label font-sm">
-                <input type="checkbox" formControlName="agreeTerms">
-                <span>I agree to the CareerIQ terms of service & data isolation policies</span>
-              </label>
-              <div *ngIf="registerForm.get('agreeTerms')?.invalid && registerForm.get('agreeTerms')?.touched" class="form-error">
-                You must accept the terms to create an account.
+              <div class="modal-actions" style="margin-top: 22px;">
+                <button type="button" class="btn btn-secondary" (click)="setAuthMode('LOGIN')">Cancel</button>
+                <button type="submit" class="btn btn-primary" [disabled]="newPasswordForm.invalid || isAuthSubmitting">
+                  <span>{{ isAuthSubmitting ? 'Updating...' : 'Update Password' }}</span>
+                </button>
               </div>
-            </div>
-
-            <div class="modal-actions" style="margin-top: 20px;">
-              <button type="button" class="btn btn-secondary" (click)="closeAuthModal()">Cancel</button>
-              <button type="submit" class="btn btn-primary" [disabled]="registerForm.invalid || isAuthSubmitting">
-                <span>{{ isAuthSubmitting ? 'Creating Account...' : 'Create Account' }}</span>
-              </button>
-            </div>
-          </form>
-
-          <!-- 3. FORGOT PASSWORD FORM -->
-          <form *ngIf="authMode === 'FORGOT'" [formGroup]="forgotForm" (ngSubmit)="submitForgotPassword()">
-            <p class="modal-desc">
-              Enter your registered email address or mobile number to generate a secure recovery token.
-            </p>
-            <div class="form-group" style="margin-top: 12px;">
-              <label class="form-label" for="forgot-identifier">Registered Email or Mobile *</label>
-              <input
-                id="forgot-identifier"
-                type="text"
-                class="form-control"
-                formControlName="identifier"
-                placeholder="name@careeriq.com or +1 555-0199">
-            </div>
-
-            <div class="modal-actions" style="margin-top: 20px;">
-              <button type="button" class="btn btn-secondary" (click)="setAuthMode('LOGIN')">Back to Sign In</button>
-              <button type="submit" class="btn btn-primary" [disabled]="forgotForm.invalid || isAuthSubmitting">
-                <span>{{ isAuthSubmitting ? 'Submitting...' : 'Request Token' }}</span>
-              </button>
-            </div>
-          </form>
+            </form>
+          </div>
 
           <!-- 4. RESET PASSWORD FORM -->
           <form *ngIf="authMode === 'RESET'" [formGroup]="resetForm" (ngSubmit)="submitResetPassword()">
@@ -950,6 +1082,84 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
       gap: 12px;
     }
 
+    /* Social OAuth Buttons */
+    .social-auth-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .btn-social {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-medium);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-social:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-1px);
+    }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      margin: 16px 0;
+      color: var(--text-muted);
+      font-size: 0.775rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      content: '';
+      flex: 1;
+      border-bottom: 1px solid var(--border-medium);
+    }
+
+    .auth-divider span {
+      padding: 0 10px;
+    }
+
+    /* OTP Inputs & Details */
+    .otp-input-field {
+      font-size: 1.5rem !important;
+      letter-spacing: 0.4em !important;
+      text-align: center !important;
+      font-family: monospace !important;
+      font-weight: 700 !important;
+      padding: 12px !important;
+    }
+
+    .resend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 0.825rem;
+      color: var(--text-secondary);
+    }
+
+    .password-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
     @media (max-width: 640px) {
       .navbar-wrapper {
         margin: 8px 12px;
@@ -983,6 +1193,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
   showHelpModal = false;
   showAuthModal = false;
   authMode: 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET' = 'LOGIN';
+  recoveryStep: 'REQUEST' | 'VERIFY' | 'PASSWORD' = 'REQUEST';
+  recoveryIdentifier = '';
+  resendCooldown = 0;
+  private cooldownInterval: any = null;
+  verifiedResetToken = '';
   returnUrl = '/dashboard';
   authError: string | null = null;
   authNotice: string | null = null;
@@ -1009,6 +1224,15 @@ export class NavbarComponent implements OnInit, OnDestroy {
   forgotForm: FormGroup = this.fb.group({
     identifier: ['', Validators.required]
   });
+
+  otpForm: FormGroup = this.fb.group({
+    otp: ['', [Validators.required, Validators.pattern('^[0-9]{6}$')]]
+  });
+
+  newPasswordForm: FormGroup = this.fb.group({
+    newPassword: ['', [Validators.required, Validators.minLength(6)]],
+    confirmPassword: ['', Validators.required]
+  }, { validators: resetPasswordMatchValidator });
 
   resetForm: FormGroup = this.fb.group({
     token: ['', Validators.required],
@@ -1053,7 +1277,15 @@ export class NavbarComponent implements OnInit, OnDestroy {
     });
 
     this.route.queryParams.subscribe((params) => {
-      if (params['auth'] === 'login' || params['auth'] === 'register' || params['auth'] === 'reset') {
+      if (params['oauthToken']) {
+        this.authService.handleAuthSuccess({ token: params['oauthToken'] });
+        const ret = params['returnUrl'] || '/dashboard';
+        this.closeAuthModal();
+        this.router.navigateByUrl(ret);
+      } else if (params['oauthError']) {
+        this.openAuthModal('LOGIN');
+        this.authError = decodeURIComponent(params['oauthError']);
+      } else if (params['auth'] === 'login' || params['auth'] === 'register' || params['auth'] === 'reset') {
         const mode = params['auth'] === 'register' ? 'REGISTER' : (params['auth'] === 'reset' ? 'RESET' : 'LOGIN');
         const ret = params['returnUrl'] || '/dashboard';
         this.openAuthModal(mode, ret);
@@ -1063,6 +1295,10 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.lockBodyScroll(false);
+    if (this.cooldownInterval) {
+      clearInterval(this.cooldownInterval);
+      this.cooldownInterval = null;
+    }
   }
 
   @HostListener('document:keydown.escape')
@@ -1144,9 +1380,47 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   setAuthMode(mode: 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET'): void {
     this.authMode = mode;
+    this.recoveryStep = 'REQUEST';
     this.authError = null;
     this.authNotice = null;
     this.cdr.markForCheck();
+  }
+
+  isMobileNumber(value?: string): boolean {
+    if (!value) return false;
+    const clean = value.replace(/[\s\-\(\)\+]/g, '');
+    return /^\d{7,15}$/.test(clean);
+  }
+
+  startCooldownTimer(seconds: number = 60): void {
+    if (this.cooldownInterval) {
+      clearInterval(this.cooldownInterval);
+    }
+    this.resendCooldown = seconds;
+    this.cooldownInterval = setInterval(() => {
+      this.resendCooldown--;
+      if (this.resendCooldown <= 0) {
+        clearInterval(this.cooldownInterval);
+        this.cooldownInterval = null;
+      }
+      this.cdr.markForCheck();
+    }, 1000);
+  }
+
+  initiateOAuth(provider: 'google' | 'github'): void {
+    this.isAuthSubmitting = true;
+    this.authError = null;
+    this.authService.getOAuthAuthorizationUrl(provider).subscribe({
+      next: (res) => {
+        window.location.href = res.authorizationUrl;
+      },
+      error: (err) => {
+        this.isAuthSubmitting = false;
+        const msg = err.error?.message || err.message;
+        this.authError = `${provider === 'google' ? 'Google' : 'GitHub'} OAuth is not configured on this server: ${msg}`;
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   submitLogin(): void {
@@ -1219,7 +1493,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     });
   }
 
-  submitForgotPassword(): void {
+  submitOtpRequest(): void {
     if (this.forgotForm.invalid) {
       this.forgotForm.markAllAsTouched();
       return;
@@ -1228,25 +1502,122 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.isAuthSubmitting = true;
     this.authError = null;
     this.authNotice = null;
-    this.cdr.markForCheck();
+    this.recoveryIdentifier = this.forgotForm.value.identifier.trim();
 
-    const id = this.forgotForm.value.identifier.trim();
-    this.authService.forgotPassword({ identifier: id }).subscribe({
+    this.authService.requestPasswordResetOtp(this.recoveryIdentifier).subscribe({
       next: (res) => {
         this.isAuthSubmitting = false;
-        this.authNotice = res.message;
-        if (res.resetToken) {
-          this.resetForm.patchValue({ token: res.resetToken });
-          this.authMode = 'RESET';
+        if (res.status === 'DELIVERY_FAILED' || res.status === 'UNSUPPORTED') {
+          this.authError = res.message;
+          this.cdr.markForCheck();
+          return;
         }
+        if (res.status === 'COOLDOWN') {
+          this.authError = res.message;
+          this.startCooldownTimer(res.cooldownSeconds || 60);
+          this.cdr.markForCheck();
+          return;
+        }
+        this.authNotice = res.message;
+        this.recoveryStep = 'VERIFY';
+        this.startCooldownTimer(res.cooldownSeconds || 60);
         this.cdr.markForCheck();
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        this.authError = err.error?.message || err.message || 'Failed to submit recovery request.';
+        this.authError = err.error?.message || 'Failed to request reset OTP. Please check identifier.';
         this.cdr.markForCheck();
       }
     });
+  }
+
+  submitOtpVerify(): void {
+    if (this.otpForm.invalid) {
+      this.otpForm.markAllAsTouched();
+      return;
+    }
+
+    this.isAuthSubmitting = true;
+    this.authError = null;
+    const otp = this.otpForm.value.otp.trim();
+
+    this.authService.verifyOtp({ identifier: this.recoveryIdentifier, otp }).subscribe({
+      next: (res) => {
+        this.isAuthSubmitting = false;
+        this.verifiedResetToken = res.resetToken;
+        this.authNotice = res.message;
+        this.recoveryStep = 'PASSWORD';
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isAuthSubmitting = false;
+        this.authError = err.error?.message || 'Invalid or expired OTP. Please try again.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  resendOtp(): void {
+    if (this.resendCooldown > 0 || !this.recoveryIdentifier) return;
+
+    this.isAuthSubmitting = true;
+    this.authError = null;
+    this.authService.requestPasswordResetOtp(this.recoveryIdentifier).subscribe({
+      next: (res) => {
+        this.isAuthSubmitting = false;
+        if (res.status === 'DELIVERY_FAILED' || res.status === 'UNSUPPORTED') {
+          this.authError = res.message;
+          this.cdr.markForCheck();
+          return;
+        }
+        this.authNotice = res.message;
+        this.startCooldownTimer(res.cooldownSeconds || 60);
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isAuthSubmitting = false;
+        this.authError = err.error?.message || 'Failed to resend OTP.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  submitNewPasswordWithOtp(): void {
+    if (this.newPasswordForm.invalid) {
+      this.newPasswordForm.markAllAsTouched();
+      return;
+    }
+
+    this.isAuthSubmitting = true;
+    this.authError = null;
+    const val = this.newPasswordForm.value;
+
+    this.authService.resetPasswordWithOtp({
+      resetToken: this.verifiedResetToken,
+      newPassword: val.newPassword,
+      confirmPassword: val.confirmPassword
+    }).subscribe({
+      next: (res) => {
+        this.isAuthSubmitting = false;
+        this.authMode = 'LOGIN';
+        this.recoveryStep = 'REQUEST';
+        this.verifiedResetToken = '';
+        this.forgotForm.reset();
+        this.otpForm.reset();
+        this.newPasswordForm.reset();
+        this.authNotice = res.message || 'Password reset successfully! Please sign in with your new password.';
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.isAuthSubmitting = false;
+        this.authError = err.error?.message || 'Failed to update password. Token may have expired.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  submitForgotPassword(): void {
+    this.submitOtpRequest();
   }
 
   submitResetPassword(): void {

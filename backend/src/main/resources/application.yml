@@ -50,6 +50,8 @@ spring:
           auth: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:true}
           starttls:
             enable: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:true}
+          ssl:
+            enable: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE:false}
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
@@ -61,6 +63,21 @@ spring:
       max-request-size: ${SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE:10MB}
 
 app:
+  auth:
+    otp:
+      expiration-minutes: ${OTP_EXPIRATION_MINUTES:10}
+      resend-cooldown-seconds: ${OTP_RESEND_COOLDOWN_SECONDS:60}
+      max-attempts: ${OTP_MAX_ATTEMPTS:5}
+  oauth:
+    redirect-base-uri: ${OAUTH_REDIRECT_BASE_URI:${SERVER_BASE_URL:http://localhost:8080}}
+    google:
+      enabled: ${GOOGLE_OAUTH_ENABLED:true}
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+    github:
+      enabled: ${GITHUB_OAUTH_ENABLED:true}
+      client-id: ${GITHUB_CLIENT_ID:}
+      client-secret: ${GITHUB_CLIENT_SECRET:}
   jwt:
     secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}

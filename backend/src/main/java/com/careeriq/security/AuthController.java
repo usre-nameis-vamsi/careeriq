@@ -2,10 +2,12 @@ package com.careeriq.security;
 
 import com.careeriq.security.dto.*;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.view.RedirectView;
 
 import java.util.Map;
 
@@ -14,9 +16,12 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final OAuthService oauthService;
 
-    public AuthController(AuthService authService) {
+    @Autowired
+    public AuthController(AuthService authService, @Autowired(required = false) OAuthService oauthService) {
         this.authService = authService;
+        this.oauthService = oauthService;
     }
 
     @PostMapping("/register")
@@ -96,14 +101,72 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<Map<String, String>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        Map<String, String> result = authService.forgotPassword(request);
+    public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        Map<String, Object> result = authService.requestPasswordResetOtp(request);
+        String status = (String) result.get("status");
+        if ("DELIVERY_FAILED".equals(status)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(result);
+        }
+        if ("COOLDOWN".equals(status)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(result);
+        }
+        if ("UNSUPPORTED".equals(status)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(result);
+        }
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<Map<String, Object>> verifyOtp(@Valid @RequestBody OtpVerificationRequest request) {
+        Map<String, Object> result = authService.verifyOtp(request);
         return ResponseEntity.ok(result);
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
-        Map<String, String> result = authService.resetPassword(request);
+    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody OtpResetPasswordRequest request) {
+        Map<String, String> result = authService.resetPasswordWithOtp(request);
         return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/oauth2/status")
+    public ResponseEntity<OAuthStatusResponse> getOAuthStatus() {
+        if (oauthService == null) {
+            return ResponseEntity.ok(new OAuthStatusResponse(false, false));
+        }
+        return ResponseEntity.ok(oauthService.getStatus());
+    }
+
+    @GetMapping("/oauth2/authorize/{provider}")
+    public ResponseEntity<OAuthUrlResponse> getOAuthAuthorizeUrl(@PathVariable String provider) {
+        if (oauthService == null) {
+            return ResponseEntity.badRequest().body(new OAuthUrlResponse(
+                    false,
+                    provider,
+                    null,
+                    "OAuth service is not configured on this server."
+            ));
+        }
+        OAuthUrlResponse response = oauthService.getAuthorizationUrl(provider);
+        if (!response.isConfigured()) {
+            return ResponseEntity.badRequest().body(response);
+        }
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/oauth2/callback/{provider}")
+    public RedirectView handleOAuthCallback(
+            @PathVariable String provider,
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String error) {
+        if (oauthService == null) {
+            RedirectView redirectView = new RedirectView();
+            redirectView.setUrl("/?oauthError=OAuth+service+is+not+active+on+this+server");
+            return redirectView;
+        }
+        String redirectUrl = oauthService.handleCallback(provider, code, state, error);
+        RedirectView redirectView = new RedirectView();
+        redirectView.setUrl(redirectUrl);
+        return redirectView;
     }
 }

@@ -35,10 +35,15 @@ public class JobService {
 
     @Transactional(readOnly = true)
     public List<JobDto> getJobs(String query, String employmentType, String location, String experienceLevel) {
+        return getJobs(query, "ALL", employmentType, location, experienceLevel);
+    }
+
+    @Transactional(readOnly = true)
+    public List<JobDto> getJobs(String query, String workArrangement, String employmentType, String location, String experienceLevel) {
         User currentUser = authService.getRequiredCurrentUserEntity();
         Set<Long> savedJobIds = getSavedJobIds(currentUser);
 
-        List<Job> jobs = jobRepository.searchUserJobs(currentUser.getId(), query, employmentType, location, experienceLevel);
+        List<Job> jobs = jobRepository.searchUserJobs(currentUser.getId(), query, workArrangement != null ? workArrangement : "ALL", employmentType, location, experienceLevel);
         return jobs.stream()
             .map(j -> JobDto.fromEntity(j, savedJobIds.contains(j.getId())))
             .collect(Collectors.toList());

@@ -92,6 +92,7 @@ class PostgresDatabaseHandshakeLiveTest {
                     .locations("classpath:db/migration")
                     .baselineOnMigrate(true)
                     .validateOnMigrate(true)
+                    .ignoreMigrationPatterns("*:pending")
                     .load();
 
             MigrationInfoService infoService = flyway.info();

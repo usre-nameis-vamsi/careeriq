@@ -169,48 +169,82 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Should dispatch email and omit resetToken in production profile")
-    void testForgotPasswordInProduction() {
+    @DisplayName("Should dispatch OTP to registered email and never leak OTP in response")
+    void testRequestPasswordResetOtpSuccess() {
         com.careeriq.security.service.EmailService mockEmail = mock(com.careeriq.security.service.EmailService.class);
+        when(mockEmail.isConfigured()).thenReturn(true);
+        when(mockEmail.sendPasswordResetOtp(eq("jane@example.com"), eq("Jane Doe"), anyString(), anyInt())).thenReturn(true);
         authService.setEmailService(mockEmail);
-
-        org.springframework.mock.env.MockEnvironment prodEnv = new org.springframework.mock.env.MockEnvironment();
-        prodEnv.setActiveProfiles("prod");
-        org.springframework.test.util.ReflectionTestUtils.setField(authService, "env", prodEnv);
+        when(passwordEncoder.encode(anyString())).thenReturn("hashed_otp");
 
         User user = new User("jane@example.com", "Jane Doe", "+12345", "hash", "USER");
         user.setId(5L);
         when(userRepository.findByIdentifier("jane@example.com")).thenReturn(Optional.of(user));
 
-        Map<String, String> result = authService.forgotPassword(new ForgotPasswordRequest("jane@example.com"));
+        Map<String, Object> result = authService.requestPasswordResetOtp(new ForgotPasswordRequest("jane@example.com"));
 
         assertNotNull(result);
-        assertNull(result.get("resetToken"), "Production response must NEVER leak resetToken");
-        assertTrue(result.get("message").contains("password reset instructions have been generated"));
+        assertEquals("SENT", result.get("status"));
+        assertNull(result.get("otp"), "Response must NEVER leak OTP");
+        assertNull(result.get("resetToken"), "Response must NOT leak resetToken prior to OTP verification");
+        assertTrue(result.get("message").toString().contains("verification code"));
 
-        verify(mockEmail).sendPasswordResetEmail(eq("jane@example.com"), eq("Jane Doe"), anyString());
+        verify(mockEmail).sendPasswordResetOtp(eq("jane@example.com"), eq("Jane Doe"), anyString(), anyInt());
         verify(userRepository).save(user);
-        assertNotNull(user.getResetPasswordToken());
+        assertNotNull(user.getOtpHash());
+        assertEquals("hashed_otp", user.getOtpHash());
     }
 
     @Test
-    @DisplayName("Should dispatch email and include resetToken in development profile")
-    void testForgotPasswordInDevelopment() {
+    @DisplayName("Should return generic success message when user not found (account enumeration defense)")
+    void testRequestPasswordResetOtpObfuscated() {
         com.careeriq.security.service.EmailService mockEmail = mock(com.careeriq.security.service.EmailService.class);
+        when(mockEmail.isConfigured()).thenReturn(true);
         authService.setEmailService(mockEmail);
 
-        org.springframework.mock.env.MockEnvironment devEnv = new org.springframework.mock.env.MockEnvironment();
-        devEnv.setActiveProfiles("dev");
-        org.springframework.test.util.ReflectionTestUtils.setField(authService, "env", devEnv);
+        when(userRepository.findByIdentifier("unknown@example.com")).thenReturn(Optional.empty());
 
-        User user = new User("dev@example.com", "Dev User", "+12345", "hash", "USER");
-        user.setId(8L);
-        when(userRepository.findByIdentifier("dev@example.com")).thenReturn(Optional.of(user));
-
-        Map<String, String> result = authService.forgotPassword(new ForgotPasswordRequest("dev@example.com"));
+        Map<String, Object> result = authService.requestPasswordResetOtp(new ForgotPasswordRequest("unknown@example.com"));
 
         assertNotNull(result);
-        assertNotNull(result.get("resetToken"), "Dev response should include resetToken for developer convenience");
-        verify(mockEmail).sendPasswordResetEmail(eq("dev@example.com"), eq("Dev User"), eq(result.get("resetToken")));
+        assertEquals("SENT", result.get("status"));
+        assertTrue(result.get("message").toString().contains("verification code"));
+        verify(mockEmail, never()).sendPasswordResetOtp(anyString(), anyString(), anyString(), anyInt());
+    }
+
+    @Test
+    @DisplayName("Should return DELIVERY_FAILED when email service is unconfigured")
+    void testRequestPasswordResetOtpUnconfigured() {
+        com.careeriq.security.service.EmailService mockEmail = mock(com.careeriq.security.service.EmailService.class);
+        when(mockEmail.isConfigured()).thenReturn(false);
+        authService.setEmailService(mockEmail);
+
+        Map<String, Object> result = authService.requestPasswordResetOtp(new ForgotPasswordRequest("jane@example.com"));
+
+        assertNotNull(result);
+        assertEquals("DELIVERY_FAILED", result.get("status"));
+        assertTrue(result.get("message").toString().contains("not configured"));
+        verify(mockEmail, never()).sendPasswordResetOtp(anyString(), anyString(), anyString(), anyInt());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    @DisplayName("Should return DELIVERY_FAILED when SMTP transmission fails")
+    void testRequestPasswordResetOtpTransmissionFailure() {
+        com.careeriq.security.service.EmailService mockEmail = mock(com.careeriq.security.service.EmailService.class);
+        when(mockEmail.isConfigured()).thenReturn(true);
+        when(mockEmail.sendPasswordResetOtp(eq("jane@example.com"), eq("Jane Doe"), anyString(), anyInt())).thenReturn(false);
+        authService.setEmailService(mockEmail);
+
+        User user = new User("jane@example.com", "Jane Doe", "+12345", "hash", "USER");
+        user.setId(5L);
+        when(userRepository.findByIdentifier("jane@example.com")).thenReturn(Optional.of(user));
+
+        Map<String, Object> result = authService.requestPasswordResetOtp(new ForgotPasswordRequest("jane@example.com"));
+
+        assertNotNull(result);
+        assertEquals("DELIVERY_FAILED", result.get("status"));
+        assertNull(user.getOtpHash(), "OTP hash must NOT be saved when delivery fails");
+        verify(userRepository, never()).save(user);
     }
 }

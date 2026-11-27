@@ -13,7 +13,12 @@ import {
   UserPreferences,
   ChangePasswordRequest,
   ForgotPasswordRequest,
-  ResetPasswordRequest
+  ResetPasswordRequest,
+  OtpVerificationRequest,
+  OtpRequestResponse,
+  OtpResetPasswordRequest,
+  OAuthStatusResponse,
+  OAuthUrlResponse
 } from '../models/auth.model';
 
 export type AuthModalMode = 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET';
@@ -187,15 +192,35 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.baseUrl}/auth/change-password`, req);
   }
 
-  public forgotPassword(req: ForgotPasswordRequest): Observable<{ message: string; resetToken?: string }> {
-    return this.http.post<{ message: string; resetToken?: string }>(`${this.baseUrl}/auth/forgot-password`, req);
+  public forgotPassword(req: ForgotPasswordRequest): Observable<{ message: string; resetToken?: string; cooldownSeconds?: number }> {
+    return this.http.post<{ message: string; resetToken?: string; cooldownSeconds?: number }>(`${this.baseUrl}/auth/forgot-password`, req);
+  }
+
+  public requestPasswordResetOtp(identifier: string): Observable<OtpRequestResponse> {
+    return this.http.post<OtpRequestResponse>(`${this.baseUrl}/auth/forgot-password`, { identifier });
+  }
+
+  public verifyOtp(req: OtpVerificationRequest): Observable<{ message: string; resetToken: string }> {
+    return this.http.post<{ message: string; resetToken: string }>(`${this.baseUrl}/auth/verify-otp`, req);
   }
 
   public resetPassword(req: ResetPasswordRequest): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/auth/reset-password`, req);
   }
 
-  private handleAuthSuccess(res: AuthResponse): void {
+  public resetPasswordWithOtp(req: OtpResetPasswordRequest): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/auth/reset-password`, req);
+  }
+
+  public getOAuthStatus(): Observable<OAuthStatusResponse> {
+    return this.http.get<OAuthStatusResponse>(`${this.baseUrl}/auth/oauth2/status`);
+  }
+
+  public getOAuthAuthorizationUrl(provider: 'google' | 'github'): Observable<OAuthUrlResponse> {
+    return this.http.get<OAuthUrlResponse>(`${this.baseUrl}/auth/oauth2/authorize/${provider}`);
+  }
+
+  public handleAuthSuccess(res: AuthResponse): void {
     localStorage.setItem(this.tokenKey, res.token);
     const user: UserDto = res.user ? res.user : {
       id: 0,
