@@ -84,8 +84,14 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:*}
   mail:
-    from: ${APP_MAIL_FROM:noreply@careeriq.com}
+    from: ${APP_MAIL_FROM:CareerIQ <onboarding@resend.dev>}
     frontend-url: ${FRONTEND_URL:http://localhost:4200}
+    api:
+      key: ${RESEND_API_KEY:${BREVO_API_KEY:${EMAIL_API_KEY:}}}
+      provider: ${EMAIL_PROVIDER:resend}
+      resend-url: ${RESEND_API_URL:https://api.resend.com/emails}
+      brevo-url: ${BREVO_API_URL:https://api.brevo.com/v3/smtp/email}
+      timeout-seconds: ${EMAIL_API_TIMEOUT_SECONDS:8}
   upload:
     dir: ${UPLOAD_DIR:uploads/resumes}
     max-file-size-bytes: 5242880 # 5MB

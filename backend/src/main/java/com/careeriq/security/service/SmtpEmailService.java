@@ -12,12 +12,11 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Service;
 
 /**
- * Production-ready SMTP email delivery implementation.
- * Seamlessly delivers emails when JavaMailSender is configured with SMTP host credentials,
- * safely categorizes and logs delivery failures (without logging passwords or OTPs),
- * and reports true delivery status back to callers.
+ * Legacy SMTP email delivery implementation.
+ * Note: Render Free blocks outbound SMTP ports (25, 465, 587).
+ * Replaced in production by HttpEmailService operating over HTTPS port 443.
  */
-@Service
+@Deprecated
 public class SmtpEmailService implements EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(SmtpEmailService.class);

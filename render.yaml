@@ -73,18 +73,20 @@ services:
         value: "https://careeriq-frontend-a984.onrender.com"
 
       # ------------------------------------------------------------------------
-      # Production Email Delivery (SMTP — Zero-Cost Gmail / Brevo / SendGrid)
+      # Production Email Delivery (HTTPS API over Port 443 — Render Free Compatible)
       # ------------------------------------------------------------------------
-      - key: SPRING_MAIL_HOST
-        sync: false # e.g. smtp.gmail.com or smtp-relay.brevo.com (Render Dashboard)
-      - key: SPRING_MAIL_PORT
-        value: "587"
-      - key: SPRING_MAIL_USERNAME
-        sync: false # e.g. your-email@gmail.com (Render Dashboard)
-      - key: SPRING_MAIL_PASSWORD
-        sync: false # e.g. 16-character Google App Password (Render Dashboard Secret)
+      # Render Free blocks outbound SMTP ports (25, 465, 587).
+      # Email is dispatched over standard HTTPS port 443 via Resend or Brevo.
+      # Resend provides 100 free emails/day (₹0 / $0, zero card required).
+      # Brevo provides 300 free emails/day (₹0 / $0, zero card required).
+      - key: RESEND_API_KEY
+        sync: false # e.g. re_xxxxxxx from resend.com (Entered in Render Dashboard)
+      - key: BREVO_API_KEY
+        sync: false # e.g. xkeysib-xxxxxxx from brevo.com (Optional alternative)
+      - key: EMAIL_PROVIDER
+        value: "resend" # "resend" (default) or "brevo"
       - key: APP_MAIL_FROM
-        sync: false # e.g. CareerIQ <your-email@gmail.com> (Render Dashboard)
+        value: "CareerIQ <onboarding@resend.dev>" # Free Resend sandbox sender or verified domain
 
       # External APIs (Free Developer Tiers — Zero Card Required)
       - key: OAUTH_REDIRECT_BASE_URI
