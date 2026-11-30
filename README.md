@@ -3,6 +3,10 @@
 > **Your Career. Your Intelligence. Your Next Opportunity.**  
 > AI-Powered Career Intelligence & Job Optimization Platform.
 
+[![Live Application](https://img.shields.io/badge/Live%20Application-Open%20CareerIQ-0A8F5B?style=for-the-badge&logo=googlechrome&logoColor=white)](https://careeriq-frontend-a984.onrender.com)
+
+**Live site:** https://careeriq-frontend-a984.onrender.com
+
 ---
 
 ## 1. Technology Stack
@@ -106,7 +110,7 @@ CareerIQ integrates directly with the official Google Gemini API to power AI car
 - **Zero-Crash Resilience**: If `GEMINI_API_KEY` is not provided, the application boots normally with warning logs and returns clean `AI_NOT_CONFIGURED` responses without crashing.
 - **Strict Key Protection**: Server-side API key isolation via header injection (`x-goog-api-key`); keys are never exposed in URLs, bundles, or client responses.
 
-For detailed architecture and API reference, see [docs/PHASE_4_1_GEMINI_INTEGRATION.md](file:///c:/Users/Chanumolu%20Vamsi/Downloads/AI%20Projects/CareerIQ/docs/PHASE_4_1_GEMINI_INTEGRATION.md).
+For detailed architecture and API reference, see [docs/PHASE_4_1_GEMINI_INTEGRATION.md](docs/PHASE_4_1_GEMINI_INTEGRATION.md).
 
 ---
 
@@ -127,7 +131,7 @@ Phase 4.2 introduces an evidence-based, explainable resume intelligence workspac
 - **STAR & Google XYZ Bullet Optimization Sandbox**: Rewrites passive responsibility statements into active, achievement-oriented bullets with full human Accept/Reject controls.
 - **Audit History**: Complete historical runs persisted in PostgreSQL (`resume_analyses`, `resume_optimizations`) with strict multi-user isolation.
 
-For full implementation details, see [docs/PHASE_4_2_AI_RESUME_INTELLIGENCE.md](file:///c:/Users/Chanumolu%20Vamsi/Downloads/AI%20Projects/CareerIQ/docs/PHASE_4_2_AI_RESUME_INTELLIGENCE.md).
+For full implementation details, see [docs/PHASE_4_2_AI_RESUME_INTELLIGENCE.md](docs/PHASE_4_2_AI_RESUME_INTELLIGENCE.md).
 
 ---
 
@@ -145,4 +149,4 @@ Phase 4.3 turns CareerIQ into a live career intelligence platform by streaming v
 - **Live Market Intelligence**: Aggregates employer skill demand across open vacancies with explicit sample size disclosures.
 - **Application & Saved Pipeline**: Integrated bookmarking and application tracking linked with candidate resumes.
 
-For full implementation details, see [docs/PHASE_4_3_AI_JOB_INTELLIGENCE.md](file:///c:/Users/Chanumolu%20Vamsi/Downloads/AI%20Projects/CareerIQ/docs/PHASE_4_3_AI_JOB_INTELLIGENCE.md).
+For full implementation details, see [docs/PHASE_4_3_AI_JOB_INTELLIGENCE.md](docs/PHASE_4_3_AI_JOB_INTELLIGENCE.md).
