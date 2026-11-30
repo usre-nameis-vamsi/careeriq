@@ -153,6 +153,27 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/oauth2/exchange/{provider}")
+    public ResponseEntity<AuthResponse> exchangeOAuthCode(
+            @PathVariable String provider,
+            @Valid @RequestBody OAuthExchangeRequest request) {
+        if (oauthService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        AuthResponse response = oauthService.exchangeCode(provider, request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/oauth2/exchange")
+    public ResponseEntity<AuthResponse> exchangeOAuthCodeGeneric(
+            @Valid @RequestBody OAuthExchangeRequest request) {
+        if (oauthService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        AuthResponse response = oauthService.exchangeCode(request.getProvider(), request);
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/oauth2/callback/{provider}")
     public RedirectView handleOAuthCallback(
             @PathVariable String provider,
@@ -161,7 +182,7 @@ public class AuthController {
             @RequestParam(required = false) String error) {
         if (oauthService == null) {
             RedirectView redirectView = new RedirectView();
-            redirectView.setUrl("/?oauthError=OAuth+service+is+not+active+on+this+server");
+            redirectView.setUrl("/auth/callback?error=OAuth+service+is+not+active+on+this+server");
             return redirectView;
         }
         String redirectUrl = oauthService.handleCallback(provider, code, state, error);

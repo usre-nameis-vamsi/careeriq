@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "app.oauth")
 public class OAuthProperties {
 
-    private String redirectBaseUri = "http://localhost:8080";
+    private String redirectBaseUri = "http://localhost:4200";
     private ProviderConfig google = new ProviderConfig();
     private ProviderConfig github = new ProviderConfig();
 
@@ -18,7 +18,7 @@ public class OAuthProperties {
     public void setRedirectBaseUri(String redirectBaseUri) {
         this.redirectBaseUri = redirectBaseUri != null && !redirectBaseUri.isBlank()
                 ? redirectBaseUri.replaceAll("/+$", "")
-                : "http://localhost:8080";
+                : "http://localhost:4200";
     }
 
     public ProviderConfig getGoogle() {

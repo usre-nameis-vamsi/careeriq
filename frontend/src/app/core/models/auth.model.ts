@@ -92,6 +92,12 @@ export interface OAuthUrlResponse {
   state: string;
 }
 
+export interface OAuthExchangeRequest {
+  code: string;
+  state: string;
+  provider?: string;
+}
+
 export interface UserProfileFull {
   id: number;
   email: string;

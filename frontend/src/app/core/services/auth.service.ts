@@ -18,7 +18,8 @@ import {
   OtpRequestResponse,
   OtpResetPasswordRequest,
   OAuthStatusResponse,
-  OAuthUrlResponse
+  OAuthUrlResponse,
+  OAuthExchangeRequest
 } from '../models/auth.model';
 
 export type AuthModalMode = 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET';
@@ -218,6 +219,19 @@ export class AuthService {
 
   public getOAuthAuthorizationUrl(provider: 'google' | 'github'): Observable<OAuthUrlResponse> {
     return this.http.get<OAuthUrlResponse>(`${this.baseUrl}/auth/oauth2/authorize/${provider}`);
+  }
+
+  public exchangeOAuthCode(provider: string, req: OAuthExchangeRequest): Observable<AuthResponse> {
+    const normProvider = provider ? provider.trim().toLowerCase() : 'google';
+    return this.http.post<AuthResponse>(`${this.baseUrl}/auth/oauth2/exchange/${normProvider}`, req).pipe(
+      tap((res) => this.handleAuthSuccess(res))
+    );
+  }
+
+  public exchangeOAuthCodeGeneric(req: OAuthExchangeRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.baseUrl}/auth/oauth2/exchange`, req).pipe(
+      tap((res) => this.handleAuthSuccess(res))
+    );
   }
 
   public handleAuthSuccess(res: AuthResponse): void {

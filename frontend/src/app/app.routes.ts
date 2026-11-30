@@ -9,11 +9,13 @@ import { InterviewPrepComponent } from './pages/interview-prep/interview-prep.co
 import { SettingsComponent } from './pages/settings/settings.component';
 import { ProfileComponent } from './pages/profile/profile.component';
 import { PersonalizationComponent } from './pages/personalization/personalization.component';
+import { OAuthCallbackComponent } from './pages/auth/oauth-callback/oauth-callback.component';
 import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   { path: '', component: LandingPageComponent, title: 'CareerIQ — Precision Career Intelligence' },
   { path: 'welcome', component: LandingPageComponent, title: 'CareerIQ — Precision Career Intelligence' },
+  { path: 'auth/callback', component: OAuthCallbackComponent, title: 'Authenticating — CareerIQ' },
   { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard], title: 'CareerIQ — Executive Dashboard' },
   { path: 'resumes', component: ResumesComponent, canActivate: [authGuard], title: 'Resume Management — CareerIQ' },
   { path: 'jobs', component: JobsComponent, canActivate: [authGuard], title: 'Job Opportunities — CareerIQ' },

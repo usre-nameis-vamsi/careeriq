@@ -1601,6 +1601,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
   initiateOAuth(provider: 'google' | 'github'): void {
     this.isAuthSubmitting = true;
     this.authError = null;
+    try {
+      sessionStorage.setItem('careeriq_oauth_provider', provider);
+    } catch {
+      // Ignore if sessionStorage is unavailable
+    }
     this.authService.getOAuthAuthorizationUrl(provider).subscribe({
       next: (res) => {
         window.location.href = res.authorizationUrl;

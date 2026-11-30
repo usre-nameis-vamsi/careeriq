@@ -1,7 +1,10 @@
 package com.careeriq.security;
 
+import com.careeriq.security.dto.AuthResponse;
+import com.careeriq.security.dto.OAuthExchangeRequest;
 import com.careeriq.security.dto.OAuthStatusResponse;
 import com.careeriq.security.dto.OAuthUrlResponse;
+import com.careeriq.security.dto.UserDto;
 import com.careeriq.user.User;
 import com.careeriq.user.UserProfile;
 import com.careeriq.user.UserProfileRepository;
@@ -46,8 +49,10 @@ public class OAuthService {
     private final String frontendUrl;
     private final RestClient restClient;
 
+    public record OAuthState(String provider, Instant expiresAt) {}
+
     // In-memory state store with 10-minute expiry for CSRF defense
-    private final Map<String, Instant> stateStore = new ConcurrentHashMap<>();
+    private final Map<String, OAuthState> stateStore = new ConcurrentHashMap<>();
 
     public OAuthService(
             OAuthProperties oauthProperties,
@@ -99,7 +104,7 @@ public class OAuthService {
                 );
             }
             String state = UUID.randomUUID().toString();
-            stateStore.put(state, Instant.now().plus(Duration.ofMinutes(10)));
+            stateStore.put(state, new OAuthState("google", Instant.now().plus(Duration.ofMinutes(10))));
             String redirectUri = buildCallbackUri("google");
 
             String url = UriComponentsBuilder.fromUriString("https://accounts.google.com/o/oauth2/v2/auth")
@@ -124,7 +129,7 @@ public class OAuthService {
                 );
             }
             String state = UUID.randomUUID().toString();
-            stateStore.put(state, Instant.now().plus(Duration.ofMinutes(10)));
+            stateStore.put(state, new OAuthState("github", Instant.now().plus(Duration.ofMinutes(10))));
             String redirectUri = buildCallbackUri("github");
 
             String url = UriComponentsBuilder.fromUriString("https://github.com/login/oauth/authorize")
@@ -141,54 +146,93 @@ public class OAuthService {
     }
 
     @Transactional
+    public AuthResponse exchangeCode(String provider, OAuthExchangeRequest request) {
+        if (request == null || request.getCode() == null || request.getCode().isBlank()) {
+            throw new IllegalArgumentException("Authorization code is required.");
+        }
+        if (request.getState() == null || request.getState().isBlank()) {
+            throw new IllegalArgumentException("OAuth state parameter is required.");
+        }
+
+        cleanExpiredStates();
+
+        // Atomically remove state so it is strictly single-use
+        OAuthState oAuthState = stateStore.remove(request.getState().trim());
+        if (oAuthState == null) {
+            throw new IllegalArgumentException("Invalid or already used OAuth session. Please try signing in again.");
+        }
+
+        if (Instant.now().isAfter(oAuthState.expiresAt())) {
+            throw new IllegalArgumentException("OAuth session has expired. Please try signing in again.");
+        }
+
+        String stateProvider = oAuthState.provider().trim().toLowerCase();
+        String targetProvider = provider != null && !provider.isBlank() ? provider.trim().toLowerCase() : null;
+        if (targetProvider == null && request.getProvider() != null && !request.getProvider().isBlank()) {
+            targetProvider = request.getProvider().trim().toLowerCase();
+        }
+
+        if (targetProvider != null && !stateProvider.equalsIgnoreCase(targetProvider)) {
+            throw new IllegalArgumentException("OAuth provider mismatch between session and request.");
+        }
+
+        String effectiveProvider = stateProvider;
+        OAuthUserInfo userInfo;
+        try {
+            if ("google".equalsIgnoreCase(effectiveProvider)) {
+                userInfo = exchangeGoogleCode(request.getCode().trim());
+            } else if ("github".equalsIgnoreCase(effectiveProvider)) {
+                userInfo = exchangeGithubCode(request.getCode().trim());
+            } else {
+                throw new IllegalArgumentException("Unsupported OAuth provider: " + effectiveProvider);
+            }
+        } catch (Exception e) {
+            log.error("Failed to exchange OAuth code for provider '{}': {}", effectiveProvider, e.getMessage(), e);
+            throw new IllegalArgumentException("OAuth provider token exchange failed: " + e.getMessage());
+        }
+
+        if (userInfo == null || userInfo.email() == null || userInfo.email().isBlank()) {
+            throw new IllegalArgumentException("Could not retrieve a verified email from " + effectiveProvider + ".");
+        }
+
+        if (!userInfo.emailVerified()) {
+            throw new IllegalArgumentException("Your " + effectiveProvider + " email address is not verified.");
+        }
+
+        User user = findOrCreateOAuthUser(userInfo, effectiveProvider);
+        UserPrincipal principal = UserPrincipal.create(user);
+        String jwtToken = tokenProvider.generateToken(principal);
+
+        return new AuthResponse(jwtToken, toDto(user));
+    }
+
+    private UserDto toDto(User user) {
+        return new UserDto(
+                user.getId(),
+                user.getEmail(),
+                user.getFullName(),
+                user.getMobileNumber(),
+                user.getRole()
+        );
+    }
+
+    @Transactional
     public String handleCallback(String provider, String code, String state, String error) {
         String normalizedProvider = provider != null ? provider.trim().toLowerCase() : "unknown";
 
         if (error != null && !error.isBlank()) {
             log.warn("OAuth provider '{}' returned error: {}", normalizedProvider, error);
-            return buildFrontendRedirectWithError("Authentication was cancelled or denied by provider.");
+            return frontendUrl + "/auth/callback?error=" + URLEncoder.encode("Authentication was cancelled or denied by provider.", StandardCharsets.UTF_8);
         }
 
-        if (state == null || !stateStore.containsKey(state) || Instant.now().isAfter(stateStore.get(state))) {
-            log.warn("Invalid or expired OAuth state parameter received for provider: {}", normalizedProvider);
-            return buildFrontendRedirectWithError("Invalid or expired OAuth session. Please try again.");
-        }
-        stateStore.remove(state);
-
-        if (code == null || code.isBlank()) {
-            return buildFrontendRedirectWithError("Missing authorization code from provider.");
+        if (code == null || code.isBlank() || state == null || state.isBlank()) {
+            return frontendUrl + "/auth/callback?error=" + URLEncoder.encode("Missing authorization code or state parameter.", StandardCharsets.UTF_8);
         }
 
-        try {
-            OAuthUserInfo userInfo;
-            if ("google".equals(normalizedProvider)) {
-                userInfo = exchangeGoogleCode(code);
-            } else if ("github".equals(normalizedProvider)) {
-                userInfo = exchangeGithubCode(code);
-            } else {
-                return buildFrontendRedirectWithError("Unsupported OAuth provider: " + normalizedProvider);
-            }
-
-            if (userInfo == null || userInfo.email() == null || userInfo.email().isBlank()) {
-                return buildFrontendRedirectWithError("Could not retrieve a verified email from " + normalizedProvider + ".");
-            }
-
-            if (!userInfo.emailVerified()) {
-                return buildFrontendRedirectWithError("Your " + normalizedProvider + " email address is not verified.");
-            }
-
-            User user = findOrCreateOAuthUser(userInfo, normalizedProvider);
-
-            UserPrincipal principal = UserPrincipal.create(user);
-            String jwtToken = tokenProvider.generateToken(principal);
-
-            return frontendUrl + "/?oauthToken=" + URLEncoder.encode(jwtToken, StandardCharsets.UTF_8)
-                    + "&auth=success&provider=" + normalizedProvider;
-
-        } catch (Exception e) {
-            log.error("Failed to complete OAuth callback for provider '{}': {}", normalizedProvider, e.getMessage(), e);
-            return buildFrontendRedirectWithError("OAuth authentication failed: " + e.getMessage());
-        }
+        // Forward to frontend callback route WITHOUT exposing JWT tokens in URL parameters
+        return frontendUrl + "/auth/callback?code=" + URLEncoder.encode(code, StandardCharsets.UTF_8)
+                + "&state=" + URLEncoder.encode(state, StandardCharsets.UTF_8)
+                + "&provider=" + URLEncoder.encode(normalizedProvider, StandardCharsets.UTF_8);
     }
 
     private OAuthUserInfo exchangeGoogleCode(String code) {
@@ -361,21 +405,25 @@ public class OAuthService {
         return savedUser;
     }
 
-    private String buildCallbackUri(String provider) {
+    public String buildCallbackUri(String provider) {
         String base = oauthProperties.getRedirectBaseUri();
         if (base == null || base.isBlank()) {
-            base = "http://localhost:8080";
+            base = frontendUrl != null && !frontendUrl.isBlank() ? frontendUrl : "http://localhost:4200";
         }
-        return base.replaceAll("/+$", "") + "/api/auth/oauth2/callback/" + provider;
-    }
-
-    private String buildFrontendRedirectWithError(String errorMessage) {
-        return frontendUrl + "/?oauthError=" + URLEncoder.encode(errorMessage, StandardCharsets.UTF_8);
+        return base.replaceAll("/+$", "") + "/auth/callback";
     }
 
     private void cleanExpiredStates() {
         Instant now = Instant.now();
-        stateStore.entrySet().removeIf(entry -> now.isAfter(entry.getValue()));
+        stateStore.entrySet().removeIf(entry -> now.isAfter(entry.getValue().expiresAt()));
+    }
+
+    void putStateForTest(String state, String provider, Instant expiresAt) {
+        stateStore.put(state, new OAuthState(provider, expiresAt));
+    }
+
+    OAuthState getStateForTest(String state) {
+        return stateStore.get(state);
     }
 
     public record OAuthUserInfo(String providerId, String email, String name, boolean emailVerified) {}

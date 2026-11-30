@@ -90,7 +90,7 @@ services:
 
       # External APIs (Free Developer Tiers — Zero Card Required)
       - key: OAUTH_REDIRECT_BASE_URI
-        value: "https://careeriq-backend-s16j.onrender.com"
+        value: "https://careeriq-frontend-a984.onrender.com"
       - key: GOOGLE_CLIENT_ID
         sync: false # Google Cloud Console OAuth 2.0 Web Client ID (Entered in Render Dashboard)
       - key: GOOGLE_CLIENT_SECRET
