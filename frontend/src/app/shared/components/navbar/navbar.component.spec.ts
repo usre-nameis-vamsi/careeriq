@@ -1,0 +1,361 @@
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+import { NavbarComponent } from './navbar.component';
+import { AuthService, AuthModalState } from '../../../core/services/auth.service';
+import { ApiService } from '../../../core/services/api.service';
+import { UserDto } from '../../../core/models/auth.model';
+
+describe('NavbarComponent - OTP Password Reset & Social OAuth Verification', () => {
+  let component: NavbarComponent;
+  let fixture: ComponentFixture<NavbarComponent>;
+
+  let currentUserSubject: BehaviorSubject<UserDto | null>;
+  let authModalStateSubject: BehaviorSubject<AuthModalState>;
+
+  let authServiceSpy: any;
+  let apiServiceSpy: any;
+
+  beforeEach(async () => {
+    currentUserSubject = new BehaviorSubject<UserDto | null>(null);
+    authModalStateSubject = new BehaviorSubject<AuthModalState>({
+      open: false,
+      mode: 'LOGIN'
+    });
+
+    authServiceSpy = {
+      currentUser$: currentUserSubject.asObservable(),
+      authModalState$: authModalStateSubject.asObservable(),
+      loadCurrentUser: vi.fn().mockReturnValue(of(null)),
+      isAuthenticated: vi.fn().mockReturnValue(false),
+      login: vi.fn().mockReturnValue(of({ token: 'test-jwt', user: { id: 1, email: 'test@example.com' } })),
+      register: vi.fn().mockReturnValue(of({ token: 'test-jwt', user: { id: 2, email: 'new@example.com' } })),
+      requestPasswordResetOtp: vi.fn().mockReturnValue(of({
+        status: 'SENT',
+        message: 'Verification code sent.',
+        destination: 't***@example.com',
+        cooldownSeconds: 60,
+        expirationMinutes: 10
+      })),
+      verifyOtp: vi.fn().mockReturnValue(of({
+        message: 'Code verified successfully.',
+        resetToken: 'mock-verified-reset-token-xyz'
+      })),
+      resetPasswordWithOtp: vi.fn().mockReturnValue(of({
+        message: 'Password reset successfully.'
+      })),
+      resetPassword: vi.fn().mockReturnValue(of({
+        message: 'Password reset successfully.'
+      })),
+      getOAuthAuthorizationUrl: vi.fn().mockReturnValue(of({
+        authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?test=1',
+        provider: 'google',
+        state: 'csrf-123'
+      })),
+      closeAuthModal: vi.fn(),
+      logout: vi.fn()
+    };
+
+    apiServiceSpy = {
+      checkHealth: vi.fn().mockReturnValue(of({ status: 'UP' })),
+      isOnline$: of(true)
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [NavbarComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: authServiceSpy },
+        { provide: ApiService, useValue: apiServiceSpy }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(NavbarComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it('should create the component successfully', () => {
+    expect(component).toBeTruthy();
+    expect(component.showAuthModal).toBe(false);
+  });
+
+  describe('Step 1 — Request OTP', () => {
+    beforeEach(() => {
+      component.openAuthModal('FORGOT');
+      fixture.detectChanges();
+    });
+
+    it('should initialize in REQUEST recovery step', () => {
+      expect(component.authMode).toBe('FORGOT');
+      expect(component.recoveryStep).toBe('REQUEST');
+    });
+
+    it('should submit OTP request, display masked email, and transition to VERIFY step', () => {
+      component.forgotForm.patchValue({ identifier: 'test@example.com' });
+      component.submitOtpRequest();
+
+      expect(authServiceSpy.requestPasswordResetOtp).toHaveBeenCalledWith('test@example.com');
+      expect(component.recoveryStep).toBe('VERIFY');
+      expect(component.maskedDestination).toBe('t***@example.com');
+      expect(component.resendCooldown).toBe(60);
+      expect(component.otpDigits).toEqual(['', '', '', '', '', '']);
+    });
+
+    it('should mask identifier with fallback when backend destination is absent', () => {
+      authServiceSpy.requestPasswordResetOtp.mockReturnValue(of({
+        status: 'SENT',
+        message: 'Code dispatched.'
+      }));
+
+      component.forgotForm.patchValue({ identifier: 'candidate@domain.com' });
+      component.submitOtpRequest();
+
+      expect(component.recoveryStep).toBe('VERIFY');
+      expect(component.maskedDestination).toContain('***');
+    });
+
+    it('should display error banner and remain in REQUEST step when OTP delivery fails', () => {
+      authServiceSpy.requestPasswordResetOtp.mockReturnValue(of({
+        status: 'DELIVERY_FAILED',
+        message: 'Email delivery failed. Try again later.'
+      }));
+
+      component.forgotForm.patchValue({ identifier: 'user@example.com' });
+      component.submitOtpRequest();
+
+      expect(component.recoveryStep).toBe('REQUEST');
+      expect(component.authError).toBe('Email delivery failed. Try again later.');
+    });
+
+    it('should start cooldown timer when backend returns COOLDOWN status', () => {
+      authServiceSpy.requestPasswordResetOtp.mockReturnValue(of({
+        status: 'COOLDOWN',
+        message: 'Please wait before requesting a new code.',
+        cooldownSeconds: 45
+      }));
+
+      component.forgotForm.patchValue({ identifier: 'user@example.com' });
+      component.submitOtpRequest();
+
+      expect(component.recoveryStep).toBe('REQUEST');
+      expect(component.resendCooldown).toBe(45);
+      expect(component.authError).toContain('wait');
+    });
+  });
+
+  describe('Step 2 — OTP Verification & Digit Boxes', () => {
+    beforeEach(() => {
+      component.openAuthModal('FORGOT');
+      component.recoveryIdentifier = 'user@example.com';
+      component.recoveryStep = 'VERIFY';
+      fixture.detectChanges();
+    });
+
+    it('should handle single digit input and sync reactive form', () => {
+      const mockEvent = {
+        target: { value: '4' }
+      } as unknown as Event;
+
+      component.onOtpDigitInput(mockEvent, 0);
+
+      expect(component.otpDigits[0]).toBe('4');
+      expect(component.otpForm.value.otp).toBe('4');
+    });
+
+    it('should handle full 6-digit paste event', () => {
+      const mockClipboardEvent = {
+        preventDefault: vi.fn(),
+        clipboardData: {
+          getData: vi.fn().mockReturnValue('123456')
+        }
+      } as unknown as ClipboardEvent;
+
+      component.onOtpPaste(mockClipboardEvent);
+
+      expect(component.otpDigits).toEqual(['1', '2', '3', '4', '5', '6']);
+      expect(component.otpForm.value.otp).toBe('123456');
+    });
+
+    it('should handle backspace navigation on empty box', () => {
+      component.otpDigits = ['1', '', '', '', '', ''];
+      const mockEvent = {
+        key: 'Backspace',
+        preventDefault: vi.fn()
+      } as unknown as KeyboardEvent;
+
+      component.onOtpKeyDown(mockEvent, 1);
+
+      expect(mockEvent.preventDefault).toHaveBeenCalled();
+      expect(component.otpDigits[0]).toBe('');
+    });
+
+    it('should verify valid 6-digit OTP and transition to PASSWORD step', () => {
+      component.otpDigits = ['6', '5', '4', '3', '2', '1'];
+      component.syncOtpForm();
+
+      component.submitOtpVerify();
+
+      expect(authServiceSpy.verifyOtp).toHaveBeenCalledWith({
+        identifier: 'user@example.com',
+        otp: '654321'
+      });
+      expect(component.verifiedResetToken).toBe('mock-verified-reset-token-xyz');
+      expect(component.recoveryStep).toBe('PASSWORD');
+    });
+
+    it('should reject verification if OTP is incomplete or invalid', () => {
+      component.otpDigits = ['1', '2', '3', '', '', ''];
+      component.syncOtpForm();
+
+      component.submitOtpVerify();
+
+      expect(authServiceSpy.verifyOtp).not.toHaveBeenCalled();
+      expect(component.authError).toContain('6-digit');
+      expect(component.recoveryStep).toBe('VERIFY');
+    });
+
+    it('should handle OTP verification rejection from server', () => {
+      authServiceSpy.verifyOtp.mockReturnValue(throwError(() => ({
+        status: 400,
+        error: { message: 'Invalid or expired OTP code.' }
+      })));
+
+      component.otpDigits = ['9', '9', '9', '9', '9', '9'];
+      component.syncOtpForm();
+
+      component.submitOtpVerify();
+
+      expect(component.authError).toBe('Invalid or expired OTP code.');
+      expect(component.recoveryStep).toBe('VERIFY');
+    });
+
+    it('should handle resend OTP and update cooldown timer', () => {
+      component.resendCooldown = 0;
+      component.resendOtp();
+
+      expect(authServiceSpy.requestPasswordResetOtp).toHaveBeenCalledWith('user@example.com');
+      expect(component.resendCooldown).toBe(60);
+    });
+
+    it('should block resend OTP when cooldown timer is active', () => {
+      component.resendCooldown = 30;
+      component.resendOtp();
+
+      expect(authServiceSpy.requestPasswordResetOtp).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Step 3 — Password Reset & Step 4 Success', () => {
+    beforeEach(() => {
+      component.openAuthModal('FORGOT');
+      component.recoveryIdentifier = 'user@example.com';
+      component.verifiedResetToken = 'valid-token-12345';
+      component.recoveryStep = 'PASSWORD';
+      fixture.detectChanges();
+    });
+
+    it('should prevent password reset if verifiedResetToken is absent', () => {
+      component.verifiedResetToken = '';
+      component.newPasswordForm.patchValue({
+        newPassword: 'SecurePassword123!',
+        confirmPassword: 'SecurePassword123!'
+      });
+
+      component.submitNewPasswordWithOtp();
+
+      expect(authServiceSpy.resetPasswordWithOtp).not.toHaveBeenCalled();
+      expect(component.authError).toContain('verification required');
+      expect(component.recoveryStep).toBe('VERIFY');
+    });
+
+    it('should submit matching passwords and transition to SUCCESS step', () => {
+      component.newPasswordForm.patchValue({
+        newPassword: 'SecurePassword123!',
+        confirmPassword: 'SecurePassword123!'
+      });
+
+      component.submitNewPasswordWithOtp();
+
+      expect(authServiceSpy.resetPasswordWithOtp).toHaveBeenCalledWith({
+        resetToken: 'valid-token-12345',
+        newPassword: 'SecurePassword123!',
+        confirmPassword: 'SecurePassword123!'
+      });
+      expect(component.recoveryStep).toBe('SUCCESS');
+      expect(component.verifiedResetToken).toBe('');
+    });
+
+    it('should navigate to LOGIN when Return to Sign In is clicked on SUCCESS card', () => {
+      component.recoveryStep = 'SUCCESS';
+      component.setAuthMode('LOGIN');
+
+      expect(component.authMode).toBe('LOGIN');
+      expect(component.recoveryStep).toBe('REQUEST');
+    });
+
+    it('should not store OTP or passwords in browser storage', () => {
+      component.newPasswordForm.patchValue({
+        newPassword: 'SecurePassword123!',
+        confirmPassword: 'SecurePassword123!'
+      });
+      component.submitNewPasswordWithOtp();
+
+      expect(localStorage.getItem('careeriq_otp')).toBeNull();
+      expect(sessionStorage.getItem('careeriq_otp')).toBeNull();
+      expect(localStorage.getItem('careeriq_password')).toBeNull();
+      expect(sessionStorage.getItem('careeriq_password')).toBeNull();
+    });
+  });
+
+  describe('Create Account — Restored Social OAuth Buttons', () => {
+    beforeEach(() => {
+      component.openAuthModal('REGISTER');
+      fixture.detectChanges();
+    });
+
+    it('should render social OAuth buttons in REGISTER mode below registration form', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const googleBtn = compiled.querySelector('#btn-register-google');
+      const githubBtn = compiled.querySelector('#btn-register-github');
+      const divider = compiled.querySelector('.auth-divider span');
+
+      expect(googleBtn).toBeTruthy();
+      expect(githubBtn).toBeTruthy();
+      expect(divider?.textContent?.trim()).toBe('Or continue with');
+    });
+
+    it('should initiate Google OAuth on button click', () => {
+      component.initiateOAuth('google');
+
+      expect(authServiceSpy.getOAuthAuthorizationUrl).toHaveBeenCalledWith('google');
+    });
+
+    it('should initiate GitHub OAuth on button click', () => {
+      component.initiateOAuth('github');
+
+      expect(authServiceSpy.getOAuthAuthorizationUrl).toHaveBeenCalledWith('github');
+    });
+
+    it('should display server configuration notice when OAuth provider is unconfigured', () => {
+      authServiceSpy.getOAuthAuthorizationUrl.mockReturnValue(throwError(() => ({
+        error: { message: 'Missing CLIENT_ID' }
+      })));
+
+      component.initiateOAuth('google');
+
+      expect(component.authError).toContain('Google OAuth is not configured on this server: Missing CLIENT_ID');
+    });
+  });
+});

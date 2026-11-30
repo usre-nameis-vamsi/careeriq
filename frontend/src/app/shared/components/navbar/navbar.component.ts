@@ -161,7 +161,9 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
             </button>
           </div>
           <div *ngIf="authMode === 'FORGOT' || authMode === 'RESET'">
-            <h3 class="modal-title">{{ authMode === 'FORGOT' ? 'Account Recovery' : 'Reset Password' }}</h3>
+            <h3 class="modal-title">
+              {{ authMode === 'FORGOT' ? (recoveryStep === 'SUCCESS' ? 'Password Reset' : (recoveryStep === 'PASSWORD' ? 'Set New Password' : (recoveryStep === 'VERIFY' ? 'Verify Code' : 'Account Recovery'))) : 'Reset Password' }}
+            </h3>
           </div>
           <button class="btn-close" (click)="closeAuthModal()" title="Close dialog">✕</button>
         </div>
@@ -251,27 +253,6 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
 
           <!-- 2. REGISTER FORM -->
           <div *ngIf="authMode === 'REGISTER'">
-            <div class="social-auth-group">
-              <button type="button" class="btn-social" (click)="initiateOAuth('google')">
-                <svg viewBox="0 0 24 24" width="18" height="18">
-                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
-                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
-                  <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
-                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                </svg>
-                <span>Continue with Google</span>
-              </button>
-              <button type="button" class="btn-social" (click)="initiateOAuth('github')">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
-                </svg>
-                <span>Continue with GitHub</span>
-              </button>
-            </div>
-            <div class="auth-divider">
-              <span>OR</span>
-            </div>
-
             <form [formGroup]="registerForm" (ngSubmit)="submitRegister()">
               <div class="form-group">
                 <label class="form-label" for="reg-fullname">Full Name *</label>
@@ -356,11 +337,33 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
 
               <div class="modal-actions" style="margin-top: 20px;">
                 <button type="button" class="btn btn-secondary" (click)="closeAuthModal()">Cancel</button>
-                <button type="submit" class="btn btn-primary" [disabled]="registerForm.invalid || isAuthSubmitting">
+                <button type="submit" class="btn btn-primary" [disabled]="registerForm.invalid || isAuthSubmitting" id="btn-submit-register">
                   <span>{{ isAuthSubmitting ? 'Creating Account...' : 'Create Account' }}</span>
                 </button>
               </div>
             </form>
+
+            <div class="auth-divider">
+              <span>Or continue with</span>
+            </div>
+
+            <div class="social-auth-group">
+              <button type="button" class="btn-social" (click)="initiateOAuth('google')" id="btn-register-google">
+                <svg viewBox="0 0 24 24" width="18" height="18">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
+                  <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+                </svg>
+                <span>Continue with Google</span>
+              </button>
+              <button type="button" class="btn-social" (click)="initiateOAuth('github')" id="btn-register-github">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                </svg>
+                <span>Continue with GitHub</span>
+              </button>
+            </div>
           </div>
 
           <!-- 3. FORGOT PASSWORD — OTP-BASED VERIFICATION FLOW -->
@@ -378,11 +381,14 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
                   class="form-control"
                   formControlName="identifier"
                   placeholder="name@careeriq.com or +1 555-0199">
+                <div *ngIf="forgotForm.get('identifier')?.invalid && forgotForm.get('identifier')?.touched" class="form-error">
+                  Please enter your registered email address or mobile number.
+                </div>
               </div>
 
               <div class="modal-actions" style="margin-top: 22px;">
                 <button type="button" class="btn btn-secondary" (click)="setAuthMode('LOGIN')">Back to Sign In</button>
-                <button type="submit" class="btn btn-primary" [disabled]="forgotForm.invalid || isAuthSubmitting">
+                <button type="submit" class="btn btn-primary" [disabled]="forgotForm.invalid || isAuthSubmitting" id="btn-send-otp">
                   <span>{{ isAuthSubmitting ? 'Sending Code...' : 'Send Verification Code' }}</span>
                 </button>
               </div>
@@ -391,24 +397,33 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
             <!-- Step 2: Verify 6-digit OTP -->
             <form *ngIf="recoveryStep === 'VERIFY'" [formGroup]="otpForm" (ngSubmit)="submitOtpVerify()">
               <p class="modal-desc">
-                Please enter the 6-digit verification code sent for account: <strong>{{ recoveryIdentifier }}</strong>
+                We've sent a 6-digit verification code to:
+                <strong class="text-accent">{{ maskedDestination || recoveryIdentifier }}</strong>
               </p>
               <div *ngIf="isMobileNumber(recoveryIdentifier)" class="alert-banner info" style="margin: 12px 0; font-size: 0.8rem; padding: 8px 12px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 6px; color: #93c5fd;">
                 SMS gateway is unconfigured; the verification OTP has been securely routed to your registered account email.
               </div>
 
               <div class="form-group" style="margin-top: 14px;">
-                <label class="form-label" for="recovery-otp">Enter 6-Digit Code *</label>
-                <input
-                  id="recovery-otp"
-                  type="text"
-                  maxlength="6"
-                  class="form-control otp-input-field"
-                  formControlName="otp"
-                  placeholder="000000"
-                  autocomplete="one-time-code">
-                <div *ngIf="otpForm.get('otp')?.invalid && otpForm.get('otp')?.touched" class="form-error">
-                  Please enter a valid 6-digit numeric verification code.
+                <label class="form-label" style="text-align: center; margin-bottom: 6px;">Enter 6-Digit Code *</label>
+                <div class="otp-boxes-group" (paste)="onOtpPaste($event)">
+                  <input
+                    *ngFor="let digit of otpDigits; let i = index"
+                    [id]="'otp-digit-' + i"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    maxlength="1"
+                    class="otp-digit-box"
+                    [value]="otpDigits[i]"
+                    (input)="onOtpDigitInput($event, i)"
+                    (keydown)="onOtpKeyDown($event, i)"
+                    autocomplete="one-time-code"
+                    [attr.aria-label]="'Verification code digit ' + (i + 1)">
+                </div>
+                <input type="hidden" formControlName="otp">
+                <div *ngIf="otpForm.get('otp')?.invalid && otpForm.get('otp')?.touched" class="form-error" style="text-align: center;">
+                  Please enter all 6 digits of the verification code.
                 </div>
               </div>
 
@@ -418,14 +433,15 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
                   type="button"
                   class="btn-link-action"
                   [disabled]="resendCooldown > 0 || isAuthSubmitting"
-                  (click)="resendOtp()">
+                  (click)="resendOtp()"
+                  id="btn-resend-otp">
                   {{ resendCooldown > 0 ? ('Resend in ' + resendCooldown + 's') : 'Resend Code' }}
                 </button>
               </div>
 
               <div class="modal-actions" style="margin-top: 22px;">
                 <button type="button" class="btn btn-secondary" (click)="recoveryStep = 'REQUEST'">Back</button>
-                <button type="submit" class="btn btn-primary" [disabled]="otpForm.invalid || isAuthSubmitting">
+                <button type="submit" class="btn btn-primary" [disabled]="otpForm.invalid || isAuthSubmitting" id="btn-verify-otp">
                   <span>{{ isAuthSubmitting ? 'Verifying...' : 'Verify Code' }}</span>
                 </button>
               </div>
@@ -437,10 +453,15 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
                 Code verified! Enter your new password below.
               </p>
               <div class="form-group" style="margin-top: 14px;">
-                <label class="form-label" for="otp-new-password">New Password *</label>
+                <div class="label-with-action">
+                  <label class="form-label" for="otp-new-password">New Password *</label>
+                  <button type="button" class="btn-link-action" (click)="showOtpNewPassword = !showOtpNewPassword">
+                    {{ showOtpNewPassword ? 'Hide' : 'Show' }}
+                  </button>
+                </div>
                 <input
                   id="otp-new-password"
-                  type="password"
+                  [type]="showOtpNewPassword ? 'text' : 'password'"
                   class="form-control"
                   formControlName="newPassword"
                   placeholder="Min 6 characters">
@@ -451,10 +472,15 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
               </div>
 
               <div class="form-group" style="margin-top: 14px;">
-                <label class="form-label" for="otp-confirm-password">Confirm New Password *</label>
+                <div class="label-with-action">
+                  <label class="form-label" for="otp-confirm-password">Confirm New Password *</label>
+                  <button type="button" class="btn-link-action" (click)="showOtpConfirmPassword = !showOtpConfirmPassword">
+                    {{ showOtpConfirmPassword ? 'Hide' : 'Show' }}
+                  </button>
+                </div>
                 <input
                   id="otp-confirm-password"
-                  type="password"
+                  [type]="showOtpConfirmPassword ? 'text' : 'password'"
                   class="form-control"
                   formControlName="confirmPassword"
                   placeholder="Re-enter new password">
@@ -465,11 +491,34 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
 
               <div class="modal-actions" style="margin-top: 22px;">
                 <button type="button" class="btn btn-secondary" (click)="setAuthMode('LOGIN')">Cancel</button>
-                <button type="submit" class="btn btn-primary" [disabled]="newPasswordForm.invalid || isAuthSubmitting">
-                  <span>{{ isAuthSubmitting ? 'Updating...' : 'Update Password' }}</span>
+                <button type="submit" class="btn btn-primary" [disabled]="newPasswordForm.invalid || isAuthSubmitting" id="btn-update-password">
+                  <span>{{ isAuthSubmitting ? 'Updating...' : 'Reset Password' }}</span>
                 </button>
               </div>
             </form>
+
+            <!-- Step 4: Success View -->
+            <div *ngIf="recoveryStep === 'SUCCESS'" class="reset-success-card animate-fade-in" style="text-align: center; padding: 16px 8px;">
+              <div class="success-icon-badge" style="width: 56px; height: 56px; border-radius: 50%; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto;">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+              <h4 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px;">
+                Password Reset Complete
+              </h4>
+              <p class="modal-desc" style="margin-bottom: 24px;">
+                Your password has been successfully updated. You can now sign in to your CareerIQ account using your new credentials.
+              </p>
+              <button
+                type="button"
+                class="btn btn-primary"
+                style="width: 100%;"
+                (click)="setAuthMode('LOGIN')"
+                id="btn-return-signin">
+                Return to Sign In
+              </button>
+            </div>
           </div>
 
           <!-- 4. RESET PASSWORD FORM -->
@@ -920,7 +969,7 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
       width: 100%;
       max-width: 480px;
       margin: auto;
-      max-height: calc(100dvh - 64px);
+      max-height: calc(100dvh - 48px);
       display: flex;
       flex-direction: column;
       padding: 28px;
@@ -942,7 +991,7 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
     .modal-body {
       overflow-y: auto;
       overflow-x: hidden;
-      max-height: calc(100dvh - 180px);
+      max-height: calc(100dvh - 160px);
       padding-right: 4px;
     }
 
@@ -956,6 +1005,12 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
       font-size: 0.875rem;
       color: var(--text-secondary);
       line-height: 1.5;
+    }
+
+    .text-accent {
+      color: #818cf8;
+      font-weight: 600;
+      word-break: break-all;
     }
 
     .tab-toggles {
@@ -1135,7 +1190,37 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
       padding: 0 10px;
     }
 
-    /* OTP Inputs & Details */
+    /* 6-Digit OTP Boxes & Group */
+    .otp-boxes-group {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    .otp-digit-box {
+      width: 48px;
+      height: 54px;
+      font-size: 1.5rem;
+      font-weight: 700;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-primary);
+      background: rgba(15, 23, 42, 0.6);
+      border: 1.5px solid var(--border-medium);
+      border-radius: var(--radius-md);
+      transition: all var(--transition-fast);
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    .otp-digit-box:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+      background: rgba(15, 23, 42, 0.9);
+      transform: translateY(-1px);
+    }
+
     .otp-input-field {
       font-size: 1.5rem !important;
       letter-spacing: 0.4em !important;
@@ -1158,6 +1243,15 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
       font-size: 0.75rem;
       color: var(--text-muted);
       margin-top: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .otp-digit-box {
+        width: 40px;
+        height: 48px;
+        font-size: 1.25rem;
+        gap: 6px;
+      }
     }
 
     @media (max-width: 640px) {
@@ -1193,8 +1287,10 @@ export class NavbarComponent implements OnInit, OnDestroy {
   showHelpModal = false;
   showAuthModal = false;
   authMode: 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET' = 'LOGIN';
-  recoveryStep: 'REQUEST' | 'VERIFY' | 'PASSWORD' = 'REQUEST';
+  recoveryStep: 'REQUEST' | 'VERIFY' | 'PASSWORD' | 'SUCCESS' = 'REQUEST';
   recoveryIdentifier = '';
+  maskedDestination = '';
+  otpDigits: string[] = ['', '', '', '', '', ''];
   resendCooldown = 0;
   private cooldownInterval: any = null;
   verifiedResetToken = '';
@@ -1205,6 +1301,8 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   showPassword = false;
   showRegPassword = false;
+  showOtpNewPassword = false;
+  showOtpConfirmPassword = false;
 
   loginForm: FormGroup = this.fb.group({
     identifier: ['', Validators.required],
@@ -1383,6 +1481,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.recoveryStep = 'REQUEST';
     this.authError = null;
     this.authNotice = null;
+    this.maskedDestination = '';
+    this.otpDigits = ['', '', '', '', '', ''];
+    this.showOtpNewPassword = false;
+    this.showOtpConfirmPassword = false;
+    this.otpForm.reset();
     this.cdr.markForCheck();
   }
 
@@ -1390,6 +1493,94 @@ export class NavbarComponent implements OnInit, OnDestroy {
     if (!value) return false;
     const clean = value.replace(/[\s\-\(\)\+]/g, '');
     return /^\d{7,15}$/.test(clean);
+  }
+
+  maskIdentifier(id: string): string {
+    if (!id) return '';
+    if (id.includes('@')) {
+      const [local, domain] = id.split('@');
+      if (local.length <= 2) {
+        return `${local[0] || ''}***@${domain}`;
+      }
+      return `${local[0]}***${local[local.length - 1]}@${domain}`;
+    }
+    const clean = id.replace(/\s+/g, '');
+    if (clean.length > 4) {
+      return `***-***-${clean.slice(-4)}`;
+    }
+    return '***';
+  }
+
+  onOtpDigitInput(event: Event, index: number): void {
+    const input = event.target as HTMLInputElement;
+    let val = input.value || '';
+    val = val.replace(/\D/g, '');
+    if (val.length > 1) {
+      val = val.slice(-1);
+    }
+    this.otpDigits[index] = val;
+    input.value = val;
+    this.syncOtpForm();
+
+    if (val && index < 5) {
+      this.focusOtpBox(index + 1);
+    }
+  }
+
+  onOtpKeyDown(event: KeyboardEvent, index: number): void {
+    if (event.key === 'Backspace') {
+      if (!this.otpDigits[index] && index > 0) {
+        event.preventDefault();
+        this.otpDigits[index - 1] = '';
+        this.focusOtpBox(index - 1);
+        this.syncOtpForm();
+      } else {
+        this.otpDigits[index] = '';
+        this.syncOtpForm();
+      }
+    } else if (event.key === 'ArrowLeft' && index > 0) {
+      event.preventDefault();
+      this.focusOtpBox(index - 1);
+    } else if (event.key === 'ArrowRight' && index < 5) {
+      event.preventDefault();
+      this.focusOtpBox(index + 1);
+    }
+  }
+
+  onOtpPaste(event: ClipboardEvent): void {
+    event.preventDefault();
+    const pasted = event.clipboardData?.getData('text') || '';
+    const digitsOnly = pasted.replace(/\D/g, '').slice(0, 6);
+    if (!digitsOnly) return;
+
+    for (let i = 0; i < 6; i++) {
+      this.otpDigits[i] = digitsOnly[i] || '';
+      const el = document.getElementById(`otp-digit-${i}`) as HTMLInputElement;
+      if (el) {
+        el.value = this.otpDigits[i];
+      }
+    }
+    this.syncOtpForm();
+
+    const nextIndex = Math.min(digitsOnly.length, 5);
+    this.focusOtpBox(nextIndex);
+  }
+
+  focusOtpBox(index: number): void {
+    setTimeout(() => {
+      const el = document.getElementById(`otp-digit-${index}`) as HTMLInputElement;
+      if (el) {
+        el.focus();
+        el.select();
+      }
+    }, 10);
+  }
+
+  syncOtpForm(): void {
+    const fullCode = this.otpDigits.join('');
+    this.otpForm.patchValue({ otp: fullCode });
+    this.otpForm.get('otp')?.markAsTouched();
+    this.cdr.markForCheck();
   }
 
   startCooldownTimer(seconds: number = 60): void {
@@ -1519,8 +1710,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
           return;
         }
         this.authNotice = res.message;
+        this.maskedDestination = res.destination || this.maskIdentifier(this.recoveryIdentifier);
         this.recoveryStep = 'VERIFY';
+        this.otpDigits = ['', '', '', '', '', ''];
+        this.otpForm.reset();
         this.startCooldownTimer(res.cooldownSeconds || 60);
+        this.focusOtpBox(0);
         this.cdr.markForCheck();
       },
       error: (err) => {
@@ -1532,14 +1727,16 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   submitOtpVerify(): void {
-    if (this.otpForm.invalid) {
-      this.otpForm.markAllAsTouched();
+    const otp = this.otpDigits.join('').trim() || this.otpForm.value.otp?.trim() || '';
+    if (otp.length !== 6 || !/^\d{6}$/.test(otp)) {
+      this.otpForm.get('otp')?.markAsTouched();
+      this.authError = 'Please enter a valid 6-digit numeric verification code.';
+      this.cdr.markForCheck();
       return;
     }
 
     this.isAuthSubmitting = true;
     this.authError = null;
-    const otp = this.otpForm.value.otp.trim();
 
     this.authService.verifyOtp({ identifier: this.recoveryIdentifier, otp }).subscribe({
       next: (res) => {
@@ -1547,6 +1744,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
         this.verifiedResetToken = res.resetToken;
         this.authNotice = res.message;
         this.recoveryStep = 'PASSWORD';
+        this.newPasswordForm.reset();
         this.cdr.markForCheck();
       },
       error: (err) => {
@@ -1571,6 +1769,9 @@ export class NavbarComponent implements OnInit, OnDestroy {
           return;
         }
         this.authNotice = res.message;
+        if (res.destination) {
+          this.maskedDestination = res.destination;
+        }
         this.startCooldownTimer(res.cooldownSeconds || 60);
         this.cdr.markForCheck();
       },
@@ -1588,6 +1789,13 @@ export class NavbarComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (!this.verifiedResetToken) {
+      this.authError = 'OTP verification required before resetting password.';
+      this.recoveryStep = 'VERIFY';
+      this.cdr.markForCheck();
+      return;
+    }
+
     this.isAuthSubmitting = true;
     this.authError = null;
     const val = this.newPasswordForm.value;
@@ -1599,13 +1807,13 @@ export class NavbarComponent implements OnInit, OnDestroy {
     }).subscribe({
       next: (res) => {
         this.isAuthSubmitting = false;
-        this.authMode = 'LOGIN';
-        this.recoveryStep = 'REQUEST';
+        this.recoveryStep = 'SUCCESS';
         this.verifiedResetToken = '';
+        this.otpDigits = ['', '', '', '', '', ''];
         this.forgotForm.reset();
         this.otpForm.reset();
         this.newPasswordForm.reset();
-        this.authNotice = res.message || 'Password reset successfully! Please sign in with your new password.';
+        this.authNotice = null;
         this.cdr.markForCheck();
       },
       error: (err) => {

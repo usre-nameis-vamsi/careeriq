@@ -48,11 +48,27 @@ public class OtpResetPasswordRequest {
         this.newPassword = newPassword;
     }
 
+    public String getPassword() {
+        return newPassword;
+    }
+
+    public void setPassword(String password) {
+        if (this.newPassword == null || this.newPassword.isBlank()) {
+            this.newPassword = password;
+        }
+    }
+
     public String getConfirmPassword() {
         return confirmPassword;
     }
 
     public void setConfirmPassword(String confirmPassword) {
         this.confirmPassword = confirmPassword;
+    }
+
+    public void setConfirm_password(String confirmPassword) {
+        if (this.confirmPassword == null || this.confirmPassword.isBlank()) {
+            this.confirmPassword = confirmPassword;
+        }
     }
 }

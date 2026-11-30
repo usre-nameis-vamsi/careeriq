@@ -221,4 +221,63 @@ class HttpEmailServiceTest {
 
         verifyNoInteractions(httpClient);
     }
+
+    @Test
+    @DisplayName("Should delegate to SMTP fallback when HTTPS API key is missing and SMTP is configured")
+    void testFallbackToSmtpWhenApiKeyMissing() {
+        SmtpEmailService mockSmtp = mock(SmtpEmailService.class);
+        when(mockSmtp.isConfigured()).thenReturn(true);
+        when(mockSmtp.sendPasswordResetOtp(anyString(), anyString(), anyString(), anyInt())).thenReturn(true);
+        when(mockSmtp.sendPasswordResetEmail(anyString(), anyString(), anyString())).thenReturn(true);
+
+        HttpEmailService service = new HttpEmailService(
+                "",
+                "resend",
+                "CareerIQ <onboarding@resend.dev>",
+                "https://careeriq.onrender.com",
+                "https://api.resend.com/emails",
+                "https://api.brevo.com/v3/smtp/email",
+                8,
+                httpClient,
+                objectMapper
+        );
+        service.setSmtpFallback(mockSmtp);
+
+        assertTrue(service.isConfigured());
+        assertTrue(service.sendPasswordResetOtp("user@test.com", "User", "123456", 10));
+        assertTrue(service.sendPasswordResetEmail("user@test.com", "User", "tok-123"));
+
+        verify(mockSmtp).sendPasswordResetOtp("user@test.com", "User", "123456", 10);
+        verify(mockSmtp).sendPasswordResetEmail("user@test.com", "User", "tok-123");
+        verifyNoInteractions(httpClient);
+    }
+
+    @Test
+    @DisplayName("Should use HTTPS API and ignore SMTP fallback when HTTPS API key is configured")
+    void testPreferHttpsApiOverSmtp() throws Exception {
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn("{\"id\":\"msg_https_443\"}");
+        doReturn(httpResponse).when(httpClient).send(any(HttpRequest.class), any());
+
+        SmtpEmailService mockSmtp = mock(SmtpEmailService.class);
+
+        HttpEmailService service = new HttpEmailService(
+                "re_valid_key",
+                "resend",
+                "CareerIQ <onboarding@resend.dev>",
+                "https://careeriq.onrender.com",
+                "https://api.resend.com/emails",
+                "https://api.brevo.com/v3/smtp/email",
+                8,
+                httpClient,
+                objectMapper
+        );
+        service.setSmtpFallback(mockSmtp);
+
+        assertTrue(service.isConfigured());
+        assertTrue(service.sendPasswordResetOtp("user@test.com", "User", "123456", 10));
+
+        verifyNoInteractions(mockSmtp);
+        verify(httpClient).send(any(HttpRequest.class), any());
+    }
 }

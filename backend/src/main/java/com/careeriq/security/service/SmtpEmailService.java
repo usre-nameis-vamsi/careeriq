@@ -15,8 +15,10 @@ import org.springframework.stereotype.Service;
  * Legacy SMTP email delivery implementation.
  * Note: Render Free blocks outbound SMTP ports (25, 465, 587).
  * Replaced in production by HttpEmailService operating over HTTPS port 443.
+ * Preserved as an optional local fallback when SPRING_MAIL_HOST is configured.
  */
 @Deprecated
+@org.springframework.stereotype.Component
 public class SmtpEmailService implements EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(SmtpEmailService.class);
@@ -25,6 +27,7 @@ public class SmtpEmailService implements EmailService {
     private final String fromEmail;
     private final String frontendUrl;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public SmtpEmailService(
             ObjectProvider<JavaMailSender> mailSenderProvider,
             @Value("${app.mail.from:noreply@careeriq.com}") String fromEmail,

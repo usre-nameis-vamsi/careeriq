@@ -241,7 +241,8 @@ public class AuthService {
         }
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        userRepository.save(user);
+        user.setUpdatedAt(OffsetDateTime.now());
+        userRepository.saveAndFlush(user);
 
         return Map.of("message", "Password changed successfully");
     }
@@ -259,11 +260,11 @@ public class AuthService {
         // If email service is not configured on the host, fail gracefully with clear delivery status
         // while preserving generic messaging to defend against account enumeration
         if (!emailConfigured) {
-            log.warn("[AUTH_OTP_BLOCKED] Password reset OTP requested, but email delivery service is not configured (SPRING_MAIL_HOST is unset).");
+            log.warn("[AUTH_OTP_BLOCKED] Password reset OTP requested, but email delivery service is not configured (RESEND_API_KEY / email provider credentials unset).");
             return Map.of(
                     "status", "DELIVERY_FAILED",
                     "deliveryMethod", "UNAVAILABLE",
-                    "message", "Email verification service is not configured on this server. Please set up SMTP credentials or contact support.",
+                    "message", "Email verification service is not configured on this server. Please configure RESEND_API_KEY (or email credentials) or contact support.",
                     "cooldownSeconds", 0L,
                     "expirationMinutes", props.getExpirationMinutes()
             );
@@ -317,7 +318,7 @@ public class AuthService {
             user.setOtpExpiry(OffsetDateTime.now().plusMinutes(props.getExpirationMinutes()));
             user.setOtpAttempts(0);
             user.setOtpLastSentAt(OffsetDateTime.now());
-            userRepository.save(user);
+            userRepository.saveAndFlush(user);
 
             String maskedEmail = maskEmail(user.getEmail());
             String deliveryMethod = isMobile ? "EMAIL_FALLBACK" : "EMAIL";
@@ -365,7 +366,7 @@ public class AuthService {
         if (OffsetDateTime.now().isAfter(user.getOtpExpiry())) {
             user.setOtpHash(null);
             user.setOtpExpiry(null);
-            userRepository.save(user);
+            userRepository.saveAndFlush(user);
             throw new IllegalArgumentException("Verification code has expired. Please request a new code.");
         }
 
@@ -376,18 +377,18 @@ public class AuthService {
         if (attempts >= maxAttempts) {
             user.setOtpHash(null);
             user.setOtpExpiry(null);
-            userRepository.save(user);
+            userRepository.saveAndFlush(user);
             throw new IllegalArgumentException("Maximum verification attempts exceeded. Code has been invalidated. Please request a new code.");
         }
 
         if (!passwordEncoder.matches(otp, user.getOtpHash())) {
             user.setOtpAttempts(attempts + 1);
-            userRepository.save(user);
+            userRepository.saveAndFlush(user);
             int remaining = maxAttempts - (attempts + 1);
             if (remaining <= 0) {
                 user.setOtpHash(null);
                 user.setOtpExpiry(null);
-                userRepository.save(user);
+                userRepository.saveAndFlush(user);
                 throw new BadCredentialsException("Invalid verification code. Maximum attempts exceeded; code has been invalidated.");
             }
             throw new BadCredentialsException("Invalid verification code. " + remaining + " attempts remaining.");
@@ -400,7 +401,8 @@ public class AuthService {
         user.setOtpHash(null); // Consumed immediately
         user.setOtpExpiry(null);
         user.setOtpAttempts(0);
-        userRepository.save(user);
+        user.setUpdatedAt(OffsetDateTime.now());
+        userRepository.saveAndFlush(user);
 
         return Map.of(
                 "valid", true,
@@ -412,15 +414,23 @@ public class AuthService {
     @Transactional
     public Map<String, String> resetPasswordWithOtp(OtpResetPasswordRequest request) {
         String token = request.getResetToken() != null ? request.getResetToken().trim() : "";
+        if (token.isBlank() && request.getToken() != null) {
+            token = request.getToken().trim();
+        }
         if (token.isBlank()) {
             throw new IllegalArgumentException("Reset session token is missing.");
         }
 
-        if (request.getNewPassword() == null || request.getNewPassword().length() < 6) {
+        String newPassword = request.getNewPassword();
+        if (newPassword == null || newPassword.isBlank()) {
+            newPassword = request.getPassword();
+        }
+        if (newPassword == null || newPassword.length() < 6) {
             throw new IllegalArgumentException("New password must be at least 6 characters.");
         }
 
-        if (request.getConfirmPassword() == null || !request.getNewPassword().equals(request.getConfirmPassword())) {
+        String confirmPassword = request.getConfirmPassword();
+        if (confirmPassword == null || !newPassword.equals(confirmPassword)) {
             throw new IllegalArgumentException("New password and confirmation do not match.");
         }
 
@@ -431,17 +441,34 @@ public class AuthService {
             throw new IllegalArgumentException("Password reset session has expired. Please start over.");
         }
 
-        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
             throw new IllegalArgumentException("New password cannot be the same as your current password.");
         }
 
-        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        user.setResetPasswordToken(null);
-        user.setResetTokenExpiry(null);
-        user.setOtpHash(null);
-        user.setOtpExpiry(null);
-        user.setOtpAttempts(0);
-        userRepository.save(user);
+        String encodedPassword = passwordEncoder.encode(newPassword);
+        OffsetDateTime now = OffsetDateTime.now();
+
+        // 1. Direct atomic DB update via @Modifying query for guaranteed database persistence
+        int updatedRows = userRepository.updatePasswordAndClearResetToken(
+                user.getId(),
+                encodedPassword,
+                now
+        );
+
+        if (updatedRows != 1) {
+            throw new IllegalStateException("Database failed to update password for user account. Expected 1 row updated, but was " + updatedRows + ".");
+        }
+
+        // 2. Reload the user from database to verify persisted state
+        User reloadedUser = userRepository.findById(user.getId())
+                .orElseThrow(() -> new IllegalStateException("User account not found after password update."));
+
+        // 3. Verify the new password with passwordEncoder.matches()
+        if (!passwordEncoder.matches(newPassword, reloadedUser.getPassword())) {
+            throw new IllegalStateException("Verification check failed: updated password hash was not persisted.");
+        }
+
+        log.info("[AUTH_PASSWORD_RESET_SUCCESS] Successfully updated password for user id: {}", user.getId());
 
         return Map.of("message", "Password has been successfully reset. You may now sign in.");
     }

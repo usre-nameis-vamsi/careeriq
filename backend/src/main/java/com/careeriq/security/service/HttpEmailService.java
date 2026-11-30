@@ -45,6 +45,9 @@ public class HttpEmailService implements EmailService {
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SmtpEmailService smtpFallback;
+
     @org.springframework.beans.factory.annotation.Autowired
     public HttpEmailService(
             @Value("${app.mail.api.key:}") String apiKey,
@@ -96,7 +99,14 @@ public class HttpEmailService implements EmailService {
 
     @Override
     public boolean isConfigured() {
-        return !apiKey.isBlank();
+        if (!apiKey.isBlank()) {
+            return true;
+        }
+        return smtpFallback != null && smtpFallback.isConfigured();
+    }
+
+    public void setSmtpFallback(SmtpEmailService smtpFallback) {
+        this.smtpFallback = smtpFallback;
     }
 
     public String resolveProvider() {
@@ -123,6 +133,11 @@ public class HttpEmailService implements EmailService {
         if (!isConfigured()) {
             log.warn("[EMAIL_DELIVERY_UNCONFIGURED] Free email HTTPS API key is not configured (RESEND_API_KEY / BREVO_API_KEY is unset). Password reset email was not sent.");
             return false;
+        }
+
+        if (apiKey.isBlank() && smtpFallback != null && smtpFallback.isConfigured()) {
+            log.info("[EMAIL_FALLBACK_SMTP] HTTPS API key not set; delegating password reset email to SMTP provider.");
+            return smtpFallback.sendPasswordResetEmail(toEmail, recipientName, resetToken);
         }
 
         String subject = "CareerIQ — Password Reset Request";
@@ -161,6 +176,11 @@ public class HttpEmailService implements EmailService {
         if (!isConfigured()) {
             log.warn("[EMAIL_DELIVERY_UNCONFIGURED] Free email HTTPS API key is not configured (RESEND_API_KEY / BREVO_API_KEY is unset). Password reset OTP was not dispatched.");
             return false;
+        }
+
+        if (apiKey.isBlank() && smtpFallback != null && smtpFallback.isConfigured()) {
+            log.info("[EMAIL_FALLBACK_SMTP] HTTPS API key not set; delegating password reset OTP to SMTP provider.");
+            return smtpFallback.sendPasswordResetOtp(toEmail, recipientName, otp, expirationMinutes);
         }
 
         String subject = "CareerIQ — Your Password Reset Verification Code";
