@@ -4,15 +4,16 @@ import {
   BehaviorSubject,
   Observable,
   Subject,
-  Subscription,
   TimeoutError,
   catchError,
   defer,
+  filter,
   finalize,
   map,
   of,
   shareReplay,
   switchMap,
+  take,
   takeUntil,
   throwError,
   timeout,
@@ -24,9 +25,10 @@ import {
   HealthCheckResponse,
   HealthErrorKind
 } from '../models/health.model';
-
-export const SERVER_STARTING_MESSAGE =
-  'CareerIQ is online. The application server is starting. Please try again shortly.';
+import {
+  SERVICE_UNAVAILABLE_MESSAGE,
+  formatFriendlyError
+} from '../utils/error-utils';
 
 interface HealthErrorClassification {
   kind: HealthErrorKind;
@@ -52,8 +54,7 @@ export class ApiService implements OnDestroy {
 
   private connectionStateSubject = new BehaviorSubject<BackendConnectionState>({
     status: 'CONNECTING',
-    statusLabel: 'Connecting',
-    statusDetail: 'Checking Spring Boot REST API availability...'
+    statusLabel: 'Connecting'
   });
 
   public connectionState$ = this.connectionStateSubject.asObservable();
@@ -84,8 +85,20 @@ export class ApiService implements OnDestroy {
   }
 
   /**
-   * Pings the Spring Boot health-check REST endpoint with controlled cold-start retries
-   * up to 120 seconds, preventing duplicate simultaneous health-check requests.
+   * Emits true once the backend silently reports healthy, or false if the
+   * bounded startup window expires without a successful response.
+   */
+  public waitForBackendReady$(): Observable<boolean> {
+    return this.connectionState$.pipe(
+      filter((state) => state.status === 'CONNECTED' || state.status === 'DISCONNECTED'),
+      take(1),
+      map((state) => state.status === 'CONNECTED')
+    );
+  }
+
+  /**
+   * Silently probes the health-check endpoint in the background with bounded
+   * sequential retries up to 120 seconds, preventing duplicate simultaneous calls.
    */
   public checkHealth(): Observable<BackendConnectionState> {
     if (this.activeHealthCheck$) {
@@ -108,12 +121,11 @@ export class ApiService implements OnDestroy {
 
   private runHealthCheckFlow(): Observable<BackendConnectionState> {
     const flowStartMs = Date.now();
-    let coldStartTimerSub: Subscription | null = null;
+    let coldStartTimerSub: { unsubscribe(): void } | null = null;
 
     this.connectionStateSubject.next({
       status: 'CONNECTING',
       statusLabel: 'Connecting',
-      statusDetail: 'Checking Spring Boot REST API availability...',
       attempt: 1,
       elapsedSeconds: 0,
       lastChecked: new Date()
@@ -135,7 +147,6 @@ export class ApiService implements OnDestroy {
               ...current,
               status: 'WAKING_UP',
               statusLabel: 'Waking up backend',
-              statusDetail: 'Waking up backend server. Cold starts on the free tier may take up to 1–2 minutes...',
               elapsedSeconds: Math.round((Date.now() - flowStartMs) / 1000)
             });
           }
@@ -151,7 +162,6 @@ export class ApiService implements OnDestroy {
           const connectedState: BackendConnectionState = {
             status: 'CONNECTED',
             statusLabel: 'CONNECTED',
-            statusDetail: 'Spring Boot REST API is online and ready.',
             data: response,
             attempt,
             elapsedSeconds: Math.round((Date.now() - flowStartMs) / 1000),
@@ -171,11 +181,9 @@ export class ApiService implements OnDestroy {
 
           if (classified.retryable && remainingAfterDelayMs >= 1000) {
             const nextAttempt = attempt + 1;
-            const retryDelaySec = Math.round(this.RETRY_DELAY_MS / 1000);
             this.connectionStateSubject.next({
               status: 'WAKING_UP',
-              statusLabel: 'Waking up backend',
-              statusDetail: `Waking up backend... Retrying in ${retryDelaySec}s (attempt ${nextAttempt}).`,
+              statusLabel: 'WAKING_UP',
               errorKind: classified.kind,
               attempt,
               elapsedSeconds: Math.round(nowElapsedMs / 1000),
@@ -187,8 +195,7 @@ export class ApiService implements OnDestroy {
                 const retryElapsedMs = Date.now() - flowStartMs;
                 this.connectionStateSubject.next({
                   status: 'WAKING_UP',
-                  statusLabel: 'Waking up backend',
-                  statusDetail: `Waking up backend (attempt ${nextAttempt})...`,
+                  statusLabel: 'WAKING_UP',
                   attempt: nextAttempt,
                   elapsedSeconds: Math.round(retryElapsedMs / 1000),
                   lastChecked: new Date()
@@ -230,29 +237,19 @@ export class ApiService implements OnDestroy {
       return {
         kind: 'TIMEOUT',
         retryable: true,
-        detailMessage: 'Connection attempt timed out while waiting for the backend server to respond.',
-        userMessage: SERVER_STARTING_MESSAGE
+        detailMessage: 'Health check request timed out.',
+        userMessage: SERVICE_UNAVAILABLE_MESSAGE
       };
     }
 
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 0) {
-        return {
-          kind: 'UNAVAILABLE',
-          retryable: true,
-          httpStatus: 0,
-          detailMessage: 'Backend server is currently unreachable or waking up.',
-          userMessage: SERVER_STARTING_MESSAGE
-        };
-      }
-
-      if (error.status === 502 || error.status === 503 || error.status === 504 || error.status === 200) {
+      if (error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504 || error.status === 200) {
         return {
           kind: 'UNAVAILABLE',
           retryable: true,
           httpStatus: error.status,
-          detailMessage: `Application server is temporarily unavailable while starting (HTTP ${error.status}).`,
-          userMessage: SERVER_STARTING_MESSAGE
+          detailMessage: 'Service temporarily unavailable.',
+          userMessage: SERVICE_UNAVAILABLE_MESSAGE
         };
       }
 
@@ -261,11 +258,8 @@ export class ApiService implements OnDestroy {
           kind: 'HTTP_ERROR',
           retryable: error.status >= 500,
           httpStatus: error.status,
-          detailMessage:
-            error.status === 404
-              ? 'Health endpoint returned HTTP 404 Not Found.'
-              : `Backend returned HTTP ${error.status}${error.statusText ? ' ' + error.statusText : ''}.`,
-          userMessage: SERVER_STARTING_MESSAGE
+          detailMessage: `Unexpected response (${error.status}).`,
+          userMessage: formatFriendlyError(error, SERVICE_UNAVAILABLE_MESSAGE)
         };
       }
     }
@@ -273,54 +267,36 @@ export class ApiService implements OnDestroy {
     return {
       kind: 'UNAVAILABLE',
       retryable: true,
-      detailMessage: 'Backend server could not be reached.',
-      userMessage: SERVER_STARTING_MESSAGE
+      detailMessage: 'Service temporarily unavailable.',
+      userMessage: SERVICE_UNAVAILABLE_MESSAGE
     };
   }
 
   public get<T>(endpoint: string): Observable<T> {
     return this.http.get<T>(`${this._apiBaseUrl}${endpoint}`).pipe(
-      catchError(this.handleError)
+      catchError((err) => this.handleError(err))
     );
   }
 
   public post<T>(endpoint: string, body: any): Observable<T> {
     return this.http.post<T>(`${this._apiBaseUrl}${endpoint}`, body).pipe(
-      catchError(this.handleError)
+      catchError((err) => this.handleError(err))
     );
   }
 
   public put<T>(endpoint: string, body: any): Observable<T> {
     return this.http.put<T>(`${this._apiBaseUrl}${endpoint}`, body).pipe(
-      catchError(this.handleError)
+      catchError((err) => this.handleError(err))
     );
   }
 
   public delete<T>(endpoint: string): Observable<T> {
     return this.http.delete<T>(`${this._apiBaseUrl}${endpoint}`).pipe(
-      catchError(this.handleError)
+      catchError((err) => this.handleError(err))
     );
   }
 
   private handleError(error: unknown): Observable<never> {
-    let message = 'An unexpected error occurred.';
-
-    if (error instanceof TimeoutError || (error as { name?: string })?.name === 'TimeoutError') {
-      message = SERVER_STARTING_MESSAGE;
-    } else if (error instanceof HttpErrorResponse) {
-      if (error.error instanceof ErrorEvent) {
-        message = `Client error: ${error.error.message}`;
-      } else if (error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504) {
-        message = SERVER_STARTING_MESSAGE;
-      } else if (typeof error.status === 'number' && error.status > 0) {
-        message = error.error?.message || `Server error (${error.status}): ${error.statusText || error.message}`;
-      } else {
-        message = error.error?.message || error.message || message;
-      }
-    } else if (error instanceof Error) {
-      message = error.message || message;
-    }
-
-    return throwError(() => new Error(message));
+    return throwError(() => new Error(formatFriendlyError(error)));
   }
 }

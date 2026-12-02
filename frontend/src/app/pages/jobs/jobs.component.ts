@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { JobService } from '../../core/services/job.service';
 import { ResumeService } from '../../core/services/resume.service';
 import { ModalService } from '../../core/services/modal.service';
+import { formatFriendlyError } from '../../core/utils/error-utils';
 import {
   Job,
   JobPosting,
@@ -344,18 +345,16 @@ export class JobsComponent implements OnInit, OnDestroy {
         this.totalResults = 0;
 
         let errorMsg = 'Failed to retrieve live job listings. Please check connection.';
-        if (err.status === 0) {
-          errorMsg = 'Backend connection unavailable. Please verify the CareerIQ server is running.';
+        if (err.status === 0 || err.status === 502 || err.status === 503) {
+          errorMsg = 'Live job listings are temporarily unavailable. Please try again in a moment.';
         } else if (err.status === 401) {
           errorMsg = 'Authentication required. Please sign in to search and discover live jobs.';
-        } else if (err.error?.message) {
-          errorMsg = err.error.message;
         } else if (err.status === 408 || err.status === 504) {
           errorMsg = 'Request timed out while contacting live job provider. Please try again.';
         } else if (err.status === 429) {
           errorMsg = 'Rate limit reached on job provider feed. Please wait a moment before searching again.';
-        } else if (err.status === 502 || err.status === 503) {
-          errorMsg = 'Live job provider is temporarily unavailable or undergoing maintenance. Please retry shortly.';
+        } else {
+          errorMsg = formatFriendlyError(err, 'Failed to retrieve live job listings. Please try again.');
         }
 
         this.discoveryError = errorMsg;

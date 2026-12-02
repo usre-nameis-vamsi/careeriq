@@ -41,28 +41,6 @@ import { AuthService } from '../../core/services/auth.service';
             <span>Resume Intelligence</span>
           </button>
         </div>
-
-        <!-- Live Architecture Indicator -->
-        <div class="live-status-card glass-panel" *ngIf="apiService.connectionState$ | async as state">
-          <div class="status-header">
-            <div class="status-left">
-              <span class="status-dot" [ngClass]="state.status === 'CONNECTED' ? 'up' : ((state.status === 'CONNECTING' || state.status === 'WAKING_UP') ? 'checking' : 'down')"></span>
-              <span class="status-label">Spring Boot REST API</span>
-            </div>
-            <span class="status-value badge" [ngClass]="state.status === 'CONNECTED' ? 'badge-success' : ((state.status === 'CONNECTING' || state.status === 'WAKING_UP') ? 'badge-warning' : 'badge-danger')">
-              {{ state.statusLabel || (state.status === 'CONNECTING' ? 'Connecting' : (state.status === 'WAKING_UP' ? 'Waking up backend' : state.status)) }}
-            </span>
-          </div>
-
-          <div *ngIf="state.status === 'WAKING_UP'" class="status-waking-notice">
-            <p>{{ state.statusDetail || 'Waking up backend server from sleep. This may take up to 1–2 minutes...' }}</p>
-          </div>
-
-          <div *ngIf="state.status === 'DISCONNECTED'" class="status-offline-alert">
-            <p>{{ state.errorMessage }}</p>
-            <button type="button" class="btn btn-outline-primary btn-sm" (click)="retryApiCheck()" id="btn-retry-connection">Retry Connection</button>
-          </div>
-        </div>
       </section>
 
       <!-- Feature Capabilities Section -->
@@ -195,69 +173,7 @@ import { AuthService } from '../../core/services/auth.service';
       gap: 16px;
       flex-wrap: wrap;
       justify-content: center;
-      margin-bottom: 48px;
-    }
-
-    .live-status-card {
-      width: 100%;
-      max-width: 520px;
-      padding: 16px 20px;
-      border-radius: var(--radius-xl);
-      text-align: left;
-    }
-
-    .status-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin: 0;
-      padding: 0;
-    }
-
-    .status-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .status-label {
-      font-weight: 700;
-      font-size: 0.95rem;
-      letter-spacing: -0.01em;
-    }
-
-    .status-waking-notice {
-      margin-top: 14px;
-      padding: 10px 14px;
-      border-radius: var(--radius-md);
-      background: rgba(245, 158, 11, 0.1);
-      border: 1px solid rgba(245, 158, 11, 0.25);
-    }
-
-    .status-waking-notice p {
-      font-size: 0.85rem;
-      color: #fbbf24;
-      margin: 0;
-    }
-
-    .status-offline-alert {
-      margin-top: 16px;
-      padding: 12px 16px;
-      border-radius: var(--radius-md);
-      background: rgba(244, 63, 94, 0.1);
-      border: 1px solid rgba(244, 63, 94, 0.25);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    .status-offline-alert p {
-      font-size: 0.85rem;
-      color: #fb7185;
-      margin: 0;
-      flex: 1 1 240px;
+      margin-bottom: 16px;
     }
 
     .features-section {
@@ -422,7 +338,7 @@ import { AuthService } from '../../core/services/auth.service';
   `]
 })
 export class LandingPageComponent {
-  public apiService = inject(ApiService);
+  private apiService = inject(ApiService);
   public authService = inject(AuthService);
   private router = inject(Router);
 
@@ -466,8 +382,4 @@ export class LandingPageComponent {
       icon: 'interview'
     }
   ];
-
-  retryApiCheck(): void {
-    this.apiService.checkHealth().subscribe();
-  }
 }

@@ -1,7 +1,6 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { ApiService } from '../../../core/services/api.service';
 import { ThemeService } from '../../../core/services/theme.service';
 
 interface NavItem {
@@ -360,7 +359,6 @@ interface NavItem {
   `]
 })
 export class SidebarComponent implements OnInit {
-  public apiService = inject(ApiService);
   public themeService = inject(ThemeService);
   public isMobileDrawerOpen = false;
   public isCollapsed = false;
@@ -390,9 +388,5 @@ export class SidebarComponent implements OnInit {
 
   closeMobileDrawer(): void {
     this.isMobileDrawerOpen = false;
-  }
-
-  recheckBackend(): void {
-    this.apiService.checkHealth().subscribe();
   }
 }

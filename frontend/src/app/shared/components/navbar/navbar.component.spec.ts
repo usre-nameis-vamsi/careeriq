@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { NavbarComponent } from './navbar.component';
@@ -62,13 +62,14 @@ describe('NavbarComponent - OTP Password Reset & Social OAuth Verification', () 
 
     apiServiceSpy = {
       checkHealth: vi.fn().mockReturnValue(of({ status: 'UP' })),
+      waitForBackendReady$: vi.fn().mockReturnValue(of(true)),
       isOnline$: of(true)
     };
 
     await TestBed.configureTestingModule({
       imports: [NavbarComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: authServiceSpy },
@@ -356,6 +357,107 @@ describe('NavbarComponent - OTP Password Reset & Social OAuth Verification', () 
       component.initiateOAuth('google');
 
       expect(component.authError).toContain('Google OAuth is not configured on this server: Missing CLIENT_ID');
+    });
+  });
+
+  describe('Auth Resilience & Contextual Error Handling', () => {
+    it('should not call loadCurrentUser for logged-out visitors', () => {
+      expect(authServiceSpy.loadCurrentUser).not.toHaveBeenCalled();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('#nav-signin-btn')).toBeTruthy();
+      expect(el.querySelector('#nav-signup-btn')).toBeTruthy();
+    });
+
+    it('should show friendly contextual error on login during transient outage and succeed once backend recovers', () => {
+      component.openAuthModal('LOGIN');
+      component.loginForm.patchValue({ identifier: 'user@example.com', password: 'password123' });
+
+      authServiceSpy.login.mockReturnValueOnce(throwError(() => ({
+        status: 503,
+        message: 'Http failure response for https://careeriq-backend-s16j.onrender.com/api/auth/login: 503 Service Unavailable'
+      })));
+
+      component.submitLogin();
+
+      expect(component.isAuthSubmitting).toBe(false);
+      expect(component.showAuthModal).toBe(true);
+      expect(component.authError).toBe('Service is temporarily unavailable. Please try again in a moment.');
+      expect(component.authError).not.toContain('onrender.com');
+      expect(component.authError).not.toContain('503');
+
+      // Backend recovers -> retry succeeds
+      authServiceSpy.login.mockReturnValueOnce(of({ token: 'recovered-jwt', user: { id: 1, email: 'user@example.com' } }));
+      component.submitLogin();
+
+      expect(component.showAuthModal).toBe(false);
+    });
+
+    it('should show friendly contextual error on registration failure and succeed after recovery', () => {
+      component.openAuthModal('REGISTER');
+      component.registerForm.patchValue({
+        fullName: 'Test User',
+        email: 'new@example.com',
+        password: 'password123',
+        confirmPassword: 'password123',
+        agreeTerms: true
+      });
+
+      authServiceSpy.register.mockReturnValueOnce(throwError(() => ({
+        status: 504,
+        message: 'Http failure response for https://careeriq-backend-s16j.onrender.com/api/auth/register: 504 Gateway Timeout'
+      })));
+
+      component.submitRegister();
+
+      expect(component.showAuthModal).toBe(true);
+      expect(component.authError).toBe('Service is temporarily unavailable. Please try again in a moment.');
+      expect(component.authError).not.toContain('https://');
+
+      authServiceSpy.register.mockReturnValueOnce(of({ token: 'new-jwt', user: { id: 2, email: 'new@example.com' } }));
+      component.submitRegister();
+
+      expect(component.showAuthModal).toBe(false);
+    });
+
+    it('should defer loadCurrentUser until backend becomes available when authenticated', () => {
+      const readySubject = new Subject<boolean>();
+      authServiceSpy.isAuthenticated.mockReturnValue(true);
+      apiServiceSpy.waitForBackendReady$.mockReturnValue(readySubject.asObservable());
+
+      const authFixture = TestBed.createComponent(NavbarComponent);
+      authFixture.detectChanges();
+
+      expect(authServiceSpy.loadCurrentUser).not.toHaveBeenCalled();
+
+      readySubject.next(true);
+      readySubject.complete();
+
+      expect(authServiceSpy.loadCurrentUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('should handle HTTP 401, 403, 500, and 502 appropriately during login without leaking technical errors', () => {
+      component.openAuthModal('LOGIN');
+      component.loginForm.patchValue({ identifier: 'user@example.com', password: 'password123' });
+
+      authServiceSpy.login.mockReturnValueOnce(throwError(() => ({ status: 401, error: { message: 'Invalid credentials' } })));
+      component.submitLogin();
+      expect(component.authError).toBe('Invalid credentials');
+
+      authServiceSpy.login.mockReturnValueOnce(throwError(() => ({ status: 403 })));
+      component.submitLogin();
+      expect(component.authError).toBe('Incorrect username/email or password. Please try again.');
+
+      authServiceSpy.login.mockReturnValueOnce(throwError(() => ({
+        status: 500,
+        error: { message: 'org.springframework.jdbc.CannotGetJdbcConnectionException: failed' }
+      })));
+      component.submitLogin();
+      expect(component.authError).toBe('Something went wrong while processing your request. Please try again in a moment.');
+      expect(component.authError).not.toContain('springframework');
+
+      authServiceSpy.login.mockReturnValueOnce(throwError(() => ({ status: 502 })));
+      component.submitLogin();
+      expect(component.authError).toBe('Service is temporarily unavailable. Please try again in a moment.');
     });
   });
 });

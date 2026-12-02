@@ -1,7 +1,6 @@
 import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { ApiService } from '../../core/services/api.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { DashboardSummaryDto, DashboardAnalyticsDto, RecentActivityDto } from '../../core/models/dashboard.model';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -186,28 +185,6 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
               <a routerLink="/interview-prep" class="prep-tag">Java 21 & Spring Boot 3</a>
               <a routerLink="/interview-prep" class="prep-tag">PostgreSQL & Flyway Architecture</a>
               <a routerLink="/interview-prep" class="prep-tag">System Design & REST Idempotency</a>
-            </div>
-          </div>
-
-          <!-- System Architecture & Health Diagnostics -->
-          <div class="dash-card glass-panel" *ngIf="apiService.connectionState$ | async as state">
-            <div class="card-header" style="margin-bottom: 0;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <span class="status-dot" [ngClass]="state.status === 'CONNECTED' ? 'up' : ((state.status === 'CONNECTING' || state.status === 'WAKING_UP') ? 'checking' : 'down')"></span>
-                <h2 class="card-title" style="margin: 0; font-size: 1rem;">Spring Boot REST API</h2>
-              </div>
-              <span class="badge" [ngClass]="state.status === 'CONNECTED' ? 'badge-success' : ((state.status === 'CONNECTING' || state.status === 'WAKING_UP') ? 'badge-warning' : 'badge-danger')">
-                {{ state.statusLabel || (state.status === 'CONNECTING' ? 'Connecting' : (state.status === 'WAKING_UP' ? 'Waking up backend' : state.status)) }}
-              </span>
-            </div>
-
-            <div *ngIf="state.status === 'WAKING_UP'" class="diag-waking" style="margin-top: 14px;">
-              <p class="diag-waking-text">{{ state.statusDetail || 'Waking up backend server. This may take up to 1–2 minutes...' }}</p>
-            </div>
-
-            <div *ngIf="state.status === 'DISCONNECTED'" class="diag-instructions" style="margin-top: 14px;">
-              <p class="diag-inst-title">{{ state.errorMessage }}</p>
-              <button type="button" class="btn btn-outline-primary btn-sm" style="margin-top: 8px;" (click)="retryApiCheck()">Retry Connection</button>
             </div>
           </div>
         </div>
@@ -516,45 +493,6 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
       color: var(--text-primary);
     }
 
-    .diag-waking {
-      padding: 10px 12px;
-      border-radius: var(--radius-md);
-      background: rgba(245, 158, 11, 0.08);
-      border: 1px solid rgba(245, 158, 11, 0.25);
-    }
-
-    .diag-waking-text {
-      font-size: 0.775rem;
-      color: #fbbf24;
-      margin: 0;
-    }
-
-    .diag-instructions {
-      margin-top: 16px;
-      padding: 12px;
-      border-radius: var(--radius-md);
-      background: rgba(244, 63, 94, 0.08);
-      border: 1px solid rgba(244, 63, 94, 0.2);
-    }
-
-    .diag-inst-title {
-      font-size: 0.775rem;
-      color: #fb7185;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-
-    .diag-instructions code {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      color: #ffffff;
-      background: rgba(0, 0, 0, 0.4);
-      padding: 4px 6px;
-      border-radius: 4px;
-      display: block;
-      word-break: break-all;
-    }
-
     @media (max-width: 1080px) {
       .dash-content-grid {
         grid-template-columns: 1fr;
@@ -563,7 +501,6 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
   `]
 })
 export class DashboardComponent implements OnInit {
-  public apiService = inject(ApiService);
   private dashboardService = inject(DashboardService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
@@ -585,18 +522,7 @@ export class DashboardComponent implements OnInit {
     this.refreshData();
   }
 
-  retryApiCheck(): void {
-    this.apiService.checkHealth().subscribe({
-      next: () => this.cdr.markForCheck(),
-      error: () => this.cdr.markForCheck()
-    });
-  }
-
   refreshData(): void {
-    this.apiService.checkHealth().subscribe({
-      next: () => this.cdr.markForCheck(),
-      error: () => this.cdr.markForCheck()
-    });
     this.loadSummary();
     this.loadAnalytics();
     this.loadRecentActivities();

@@ -9,8 +9,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const token = authService.getToken();
 
+  const isHealthEndpoint = req.url.endsWith('/health') || req.url.includes('/api/health');
+
   let authReq = req;
-  if (token) {
+  if (token && !isHealthEndpoint) {
     authReq = req.clone({
       headers: req.headers.set('Authorization', `Bearer ${token}`)
     });
@@ -18,11 +20,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401) {
+      if (error.status === 401 && !isHealthEndpoint) {
         const isAuthEndpoint = req.url.includes('/auth/login') ||
                                req.url.includes('/auth/register') ||
                                req.url.includes('/auth/forgot-password') ||
-                               req.url.includes('/auth/reset-password');
+                               req.url.includes('/auth/verify-otp') ||
+                               req.url.includes('/auth/reset-password') ||
+                               req.url.includes('/auth/oauth2/');
         if (!isAuthEndpoint) {
           authService.logout();
           const returnUrl = router.url && router.url !== '/' ? router.url : '/dashboard';

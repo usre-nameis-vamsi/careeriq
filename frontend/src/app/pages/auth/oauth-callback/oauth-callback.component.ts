@@ -2,6 +2,7 @@ import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { formatFriendlyError } from '../../../core/utils/error-utils';
 
 @Component({
   selector: 'app-oauth-callback',
@@ -366,8 +367,7 @@ export class OAuthCallbackComponent implements OnInit {
           // Ignore
         }
         this.status = 'error';
-        const msg = err.error?.message || err.message || 'OAuth verification failed. Please try again.';
-        this.errorMessage = msg;
+        this.errorMessage = formatFriendlyError(err, 'OAuth verification failed. Please try again.');
         this.cdr.markForCheck();
       }
     });

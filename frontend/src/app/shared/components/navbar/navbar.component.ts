@@ -2,9 +2,11 @@ import { Component, OnInit, OnDestroy, HostListener, inject, ChangeDetectorRef }
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
-import { ApiService, SERVER_STARTING_MESSAGE } from '../../../core/services/api.service';
+import { filter, of, switchMap } from 'rxjs';
+import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserDto } from '../../../core/models/auth.model';
+import { formatFriendlyError, getCleanServerMessage } from '../../../core/utils/error-utils';
 
 function passwordMatchValidator(control: AbstractControl): ValidationErrors | null {
   const password = control.get('password')?.value;
@@ -729,62 +731,6 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
       gap: 12px;
     }
 
-    .api-status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: var(--radius-full);
-      font-size: 0.8rem;
-      font-weight: 600;
-      border: 1px solid var(--border-subtle);
-      background: rgba(15, 23, 42, 0.6);
-      cursor: pointer;
-      transition: all var(--transition-fast);
-      user-select: none;
-    }
-
-    .api-status-pill:hover {
-      border-color: var(--border-medium);
-      transform: translateY(-1px);
-    }
-
-    .status-indicator {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-    }
-
-    .api-status-pill.connected {
-      border-color: rgba(16, 185, 129, 0.3);
-      background: rgba(16, 185, 129, 0.08);
-      color: #34d399;
-    }
-    .api-status-pill.connected .status-indicator {
-      background: #10b981;
-      box-shadow: 0 0 8px #10b981;
-    }
-
-    .api-status-pill.connecting {
-      border-color: rgba(245, 158, 11, 0.3);
-      background: rgba(245, 158, 11, 0.08);
-      color: #fbbf24;
-    }
-    .api-status-pill.connecting .status-indicator {
-      background: #f59e0b;
-      box-shadow: 0 0 8px #f59e0b;
-    }
-
-    .api-status-pill.disconnected {
-      border-color: rgba(244, 63, 94, 0.3);
-      background: rgba(244, 63, 94, 0.08);
-      color: #fb7185;
-    }
-    .api-status-pill.disconnected .status-indicator {
-      background: #f43f5e;
-      box-shadow: 0 0 8px #f43f5e;
-    }
-
     .user-menu-wrapper {
       position: relative;
     }
@@ -1262,12 +1208,6 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
       .brand-name {
         font-size: 1.15rem;
       }
-      .api-status-pill .status-text {
-        display: none;
-      }
-      .api-status-pill {
-        padding: 6px;
-      }
       .form-row {
         flex-direction: column;
       }
@@ -1351,10 +1291,18 @@ export class NavbarComponent implements OnInit, OnDestroy {
       this.cdr.markForCheck();
     });
 
-    this.authService.loadCurrentUser().subscribe({
-      next: () => this.cdr.markForCheck(),
-      error: () => this.cdr.markForCheck()
-    });
+    if (this.authService.isAuthenticated()) {
+      const ready$ = this.apiService.waitForBackendReady$
+        ? this.apiService.waitForBackendReady$()
+        : of(true);
+      ready$.pipe(
+        filter((ready) => ready),
+        switchMap(() => this.authService.loadCurrentUser())
+      ).subscribe({
+        next: () => this.cdr.markForCheck(),
+        error: () => this.cdr.markForCheck()
+      });
+    }
 
     this.authService.authModalState$.subscribe((state) => {
       if (state.open) {
@@ -1439,13 +1387,6 @@ export class NavbarComponent implements OnInit, OnDestroy {
     if (typeof document !== 'undefined' && document.body) {
       document.body.style.overflow = lock ? 'hidden' : '';
     }
-  }
-
-  refreshStatus(): void {
-    this.apiService.checkHealth().subscribe({
-      next: () => this.cdr.markForCheck(),
-      error: () => this.cdr.markForCheck()
-    });
   }
 
   onLaunchApp(targetUrl: string = '/dashboard'): void {
@@ -1612,10 +1553,10 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        if (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504) {
-          this.authError = SERVER_STARTING_MESSAGE;
+        if (err?.status === 0 || err?.status === 500 || err?.status === 502 || err?.status === 503 || err?.status === 504 || err?.name === 'TimeoutError') {
+          this.authError = formatFriendlyError(err, 'Social sign-in is temporarily unavailable. Please try again in a moment.');
         } else {
-          const msg = err.error?.message || err.message;
+          const msg = getCleanServerMessage(err) || err.error?.message || 'Social sign-in is not configured on this server.';
           this.authError = `${provider === 'google' ? 'Google' : 'GitHub'} OAuth is not configured on this server: ${msg}`;
         }
         this.cdr.markForCheck();
@@ -1649,10 +1590,10 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        if (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504) {
-          this.authError = SERVER_STARTING_MESSAGE;
+        if (err?.status === 401 || err?.status === 403) {
+          this.authError = getCleanServerMessage(err) || 'Incorrect username/email or password. Please try again.';
         } else {
-          this.authError = err.error?.message || 'Incorrect username/email or password. Please try again.';
+          this.authError = formatFriendlyError(err, 'Unable to sign in right now. Please try again in a moment.');
         }
         this.cdr.markForCheck();
       }
@@ -1687,11 +1628,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        if (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504) {
-          this.authError = SERVER_STARTING_MESSAGE;
-        } else {
-          this.authError = err.error?.message || err.message || 'Registration failed.';
-        }
+        this.authError = formatFriendlyError(err, 'Registration failed. Please try again.');
         this.cdr.markForCheck();
       }
     });
@@ -1733,7 +1670,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        this.authError = err.error?.message || 'Failed to request reset OTP. Please check identifier.';
+        this.authError = formatFriendlyError(err, 'Failed to request reset OTP. Please check identifier.');
         this.cdr.markForCheck();
       }
     });
@@ -1762,7 +1699,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        this.authError = err.error?.message || 'Invalid or expired OTP. Please try again.';
+        this.authError = formatFriendlyError(err, 'Invalid or expired OTP. Please try again.');
         this.cdr.markForCheck();
       }
     });
@@ -1790,7 +1727,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        this.authError = err.error?.message || 'Failed to resend OTP.';
+        this.authError = formatFriendlyError(err, 'Failed to resend OTP. Please try again.');
         this.cdr.markForCheck();
       }
     });
@@ -1831,7 +1768,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        this.authError = err.error?.message || 'Failed to update password. Token may have expired.';
+        this.authError = formatFriendlyError(err, 'Failed to update password. Please try again.');
         this.cdr.markForCheck();
       }
     });
@@ -1865,7 +1802,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        this.authError = err.error?.message || err.message || 'Failed to reset password.';
+        this.authError = formatFriendlyError(err, 'Failed to reset password.');
         this.cdr.markForCheck();
       }
     });
