@@ -6,10 +6,21 @@ export interface HealthCheckResponse {
   environment: string;
 }
 
+export type BackendConnectionStatus = 'CONNECTING' | 'WAKING_UP' | 'CONNECTED' | 'DISCONNECTED';
+
+export type HealthErrorKind = 'TIMEOUT' | 'UNAVAILABLE' | 'HTTP_ERROR';
+
 export interface BackendConnectionState {
-  status: 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED';
+  status: BackendConnectionStatus;
+  statusLabel?: string;
+  statusDetail?: string;
   data?: HealthCheckResponse;
   errorMessage?: string;
+  errorDetail?: string;
+  errorKind?: HealthErrorKind;
+  httpStatus?: number;
+  attempt?: number;
+  elapsedSeconds?: number;
   lastChecked?: Date;
   responseTimeMs?: number;
 }

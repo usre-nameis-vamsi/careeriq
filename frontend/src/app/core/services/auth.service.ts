@@ -138,15 +138,21 @@ export class AuthService {
     if (!token) {
       return of(null);
     }
+    if (!this.isAuthenticated()) {
+      return of(null);
+    }
     return this.http.get<UserDto>(`${this.baseUrl}/auth/me`).pipe(
       tap((user) => {
         localStorage.setItem(this.userKey, JSON.stringify(user));
         this.currentUserSubject.next(user);
         this.isAuthenticatedSubject.next(true);
       }),
-      catchError(() => {
-        this.logout();
-        return of(null);
+      catchError((error) => {
+        if (error?.status === 401 || error?.status === 403) {
+          this.logout();
+          return of(null);
+        }
+        return of(this.getStoredUser());
       })
     );
   }

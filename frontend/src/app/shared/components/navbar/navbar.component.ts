@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, HostListener, inject, ChangeDetectorRef }
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
-import { ApiService } from '../../../core/services/api.service';
+import { ApiService, SERVER_STARTING_MESSAGE } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserDto } from '../../../core/models/auth.model';
 
@@ -1612,8 +1612,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        const msg = err.error?.message || err.message;
-        this.authError = `${provider === 'google' ? 'Google' : 'GitHub'} OAuth is not configured on this server: ${msg}`;
+        if (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504) {
+          this.authError = SERVER_STARTING_MESSAGE;
+        } else {
+          const msg = err.error?.message || err.message;
+          this.authError = `${provider === 'google' ? 'Google' : 'GitHub'} OAuth is not configured on this server: ${msg}`;
+        }
         this.cdr.markForCheck();
       }
     });
@@ -1645,8 +1649,8 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        if (err.status === 401 || err.status === 403) {
-          this.authError = err.error?.message || 'Incorrect username/email or password. Please try again.';
+        if (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504) {
+          this.authError = SERVER_STARTING_MESSAGE;
         } else {
           this.authError = err.error?.message || 'Incorrect username/email or password. Please try again.';
         }
@@ -1683,7 +1687,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isAuthSubmitting = false;
-        this.authError = err.error?.message || err.message || 'Registration failed.';
+        if (err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504) {
+          this.authError = SERVER_STARTING_MESSAGE;
+        } else {
+          this.authError = err.error?.message || err.message || 'Registration failed.';
+        }
         this.cdr.markForCheck();
       }
     });
