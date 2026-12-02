@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { ApiService } from '../../core/services/api.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { DashboardSummaryDto, DashboardAnalyticsDto, RecentActivityDto } from '../../core/models/dashboard.model';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -185,6 +186,23 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
               <a routerLink="/interview-prep" class="prep-tag">Java 21 & Spring Boot 3</a>
               <a routerLink="/interview-prep" class="prep-tag">PostgreSQL & Flyway Architecture</a>
               <a routerLink="/interview-prep" class="prep-tag">System Design & REST Idempotency</a>
+            </div>
+          </div>
+
+          <!-- System Architecture & Health Diagnostics -->
+          <div class="dash-card glass-panel" *ngIf="apiService.connectionState$ | async as state">
+            <div class="card-header" style="margin-bottom: 0;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="status-dot" [ngClass]="state.status === 'CONNECTED' ? 'up' : ((state.status === 'CONNECTING' || state.status === 'WAKING_UP') ? 'checking' : 'down')"></span>
+                <h2 class="card-title" style="margin: 0; font-size: 1rem;">Spring Boot REST API</h2>
+              </div>
+              <span class="badge" [ngClass]="state.status === 'CONNECTED' ? 'badge-success' : 'badge-danger'">
+                {{ state.status === 'WAKING_UP' ? 'CONNECTING' : state.status }}
+              </span>
+            </div>
+
+            <div *ngIf="state.status === 'DISCONNECTED'" class="diag-instructions" style="margin-top: 14px;">
+              <button type="button" class="btn btn-outline-primary btn-sm" (click)="retryApiCheck()">Retry Connection</button>
             </div>
           </div>
         </div>
@@ -493,6 +511,16 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
       color: var(--text-primary);
     }
 
+    .diag-instructions {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: rgba(244, 63, 94, 0.08);
+      border: 1px solid rgba(244, 63, 94, 0.2);
+      display: flex;
+      justify-content: flex-end;
+    }
+
     @media (max-width: 1080px) {
       .dash-content-grid {
         grid-template-columns: 1fr;
@@ -501,6 +529,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
   `]
 })
 export class DashboardComponent implements OnInit {
+  public apiService = inject(ApiService);
   private dashboardService = inject(DashboardService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
@@ -520,6 +549,13 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.refreshData();
+  }
+
+  retryApiCheck(): void {
+    this.apiService.checkHealth().subscribe({
+      next: () => this.cdr.markForCheck(),
+      error: () => this.cdr.markForCheck()
+    });
   }
 
   refreshData(): void {

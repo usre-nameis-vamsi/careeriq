@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, HostListener, inject, ChangeDetectorRef }
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
-import { filter, of, switchMap } from 'rxjs';
+import { Subscription, filter, finalize, of, switchMap } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserDto } from '../../../core/models/auth.model';
@@ -182,20 +182,20 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
           <!-- 1. LOGIN FORM -->
           <div *ngIf="authMode === 'LOGIN'">
             <div class="social-auth-group">
-              <button type="button" class="btn-social" (click)="initiateOAuth('google')">
+              <button type="button" class="btn-social" id="btn-login-google" [disabled]="!!oauthSubmittingProvider" (click)="initiateOAuth('google')">
                 <svg viewBox="0 0 24 24" width="18" height="18">
                   <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
                   <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
                   <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
                   <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
                 </svg>
-                <span>Continue with Google</span>
+                <span>{{ oauthSubmittingProvider === 'google' ? 'Connecting to Google...' : 'Continue with Google' }}</span>
               </button>
-              <button type="button" class="btn-social" (click)="initiateOAuth('github')">
+              <button type="button" class="btn-social" id="btn-login-github" [disabled]="!!oauthSubmittingProvider" (click)="initiateOAuth('github')">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
                   <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
                 </svg>
-                <span>Continue with GitHub</span>
+                <span>{{ oauthSubmittingProvider === 'github' ? 'Connecting to GitHub...' : 'Continue with GitHub' }}</span>
               </button>
             </div>
             <div class="auth-divider">
@@ -350,20 +350,20 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
             </div>
 
             <div class="social-auth-group">
-              <button type="button" class="btn-social" (click)="initiateOAuth('google')" id="btn-register-google">
+              <button type="button" class="btn-social" (click)="initiateOAuth('google')" [disabled]="!!oauthSubmittingProvider" id="btn-register-google">
                 <svg viewBox="0 0 24 24" width="18" height="18">
                   <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
                   <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
                   <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
                   <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
                 </svg>
-                <span>Continue with Google</span>
+                <span>{{ oauthSubmittingProvider === 'google' ? 'Connecting to Google...' : 'Continue with Google' }}</span>
               </button>
-              <button type="button" class="btn-social" (click)="initiateOAuth('github')" id="btn-register-github">
+              <button type="button" class="btn-social" (click)="initiateOAuth('github')" [disabled]="!!oauthSubmittingProvider" id="btn-register-github">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
                   <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
                 </svg>
-                <span>Continue with GitHub</span>
+                <span>{{ oauthSubmittingProvider === 'github' ? 'Connecting to GitHub...' : 'Continue with GitHub' }}</span>
               </button>
             </div>
           </div>
@@ -1108,10 +1108,16 @@ function resetPasswordMatchValidator(control: AbstractControl): ValidationErrors
       transition: all var(--transition-fast);
     }
 
-    .btn-social:hover {
+    .btn-social:hover:not(:disabled) {
       background: rgba(255, 255, 255, 0.1);
       border-color: rgba(255, 255, 255, 0.25);
       transform: translateY(-1px);
+    }
+
+    .btn-social:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      transform: none;
     }
 
     .auth-divider {
@@ -1238,6 +1244,9 @@ export class NavbarComponent implements OnInit, OnDestroy {
   authError: string | null = null;
   authNotice: string | null = null;
   isAuthSubmitting = false;
+  oauthSubmittingProvider: 'google' | 'github' | null = null;
+  private oauthRequestSub: Subscription | null = null;
+  private oauthNoticeTimeout: any = null;
 
   showPassword = false;
   showRegPassword = false;
@@ -1340,6 +1349,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelPendingOAuth();
     this.lockBodyScroll(false);
     if (this.cooldownInterval) {
       clearInterval(this.cooldownInterval);
@@ -1408,6 +1418,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   closeAuthModal(): void {
+    this.cancelPendingOAuth();
     this.showAuthModal = false;
     this.authError = null;
     this.authNotice = null;
@@ -1418,10 +1429,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
   }
 
   setAuthMode(mode: 'LOGIN' | 'REGISTER' | 'FORGOT' | 'RESET'): void {
+    this.cancelPendingOAuth();
     this.authMode = mode;
     this.recoveryStep = 'REQUEST';
     this.authError = null;
     this.authNotice = null;
+    this.isAuthSubmitting = false;
     this.maskedDestination = '';
     this.otpDigits = ['', '', '', '', '', ''];
     this.showOtpNewPassword = false;
@@ -1539,25 +1552,77 @@ export class NavbarComponent implements OnInit, OnDestroy {
     }, 1000);
   }
 
+  private cancelPendingOAuth(): void {
+    if (this.oauthRequestSub) {
+      this.oauthRequestSub.unsubscribe();
+      this.oauthRequestSub = null;
+    }
+    if (this.oauthNoticeTimeout) {
+      clearTimeout(this.oauthNoticeTimeout);
+      this.oauthNoticeTimeout = null;
+    }
+    this.oauthSubmittingProvider = null;
+  }
+
+  protected navigateExternal(url: string): void {
+    window.location.href = url;
+  }
+
   initiateOAuth(provider: 'google' | 'github'): void {
-    this.isAuthSubmitting = true;
+    if (this.oauthSubmittingProvider) {
+      return;
+    }
+
+    this.cancelPendingOAuth();
+    this.oauthSubmittingProvider = provider;
     this.authError = null;
+    this.authNotice = null;
+    this.cdr.markForCheck();
+
+    const providerLabel = provider === 'google' ? 'Google' : 'GitHub';
+    this.oauthNoticeTimeout = setTimeout(() => {
+      if (this.oauthSubmittingProvider === provider) {
+        this.authNotice = `Connecting to ${providerLabel} sign-in. This may take a moment if the server is waking up...`;
+        this.cdr.markForCheck();
+      }
+    }, 3500);
+
     try {
       sessionStorage.setItem('careeriq_oauth_provider', provider);
     } catch {
       // Ignore if sessionStorage is unavailable
     }
-    this.authService.getOAuthAuthorizationUrl(provider).subscribe({
+
+    this.oauthRequestSub = this.authService.getOAuthAuthorizationUrl(provider).pipe(
+      finalize(() => {
+        if (this.oauthNoticeTimeout) {
+          clearTimeout(this.oauthNoticeTimeout);
+          this.oauthNoticeTimeout = null;
+        }
+        this.oauthSubmittingProvider = null;
+        this.oauthRequestSub = null;
+        this.cdr.markForCheck();
+      })
+    ).subscribe({
       next: (res) => {
-        window.location.href = res.authorizationUrl;
+        const url = res?.authorizationUrl?.trim();
+        if (res?.configured === false || !url || !/^https?:\/\//i.test(url)) {
+          this.authNotice = null;
+          this.authError = getCleanServerMessage({ error: { message: res?.message } }) ||
+            `${providerLabel} sign-in is currently unavailable. Please try again in a moment.`;
+          this.cdr.markForCheck();
+          return;
+        }
+        this.authNotice = null;
+        this.navigateExternal(url);
       },
       error: (err) => {
-        this.isAuthSubmitting = false;
+        this.authNotice = null;
         if (err?.status === 0 || err?.status === 500 || err?.status === 502 || err?.status === 503 || err?.status === 504 || err?.name === 'TimeoutError') {
-          this.authError = formatFriendlyError(err, 'Social sign-in is temporarily unavailable. Please try again in a moment.');
+          this.authError = formatFriendlyError(err, `${providerLabel} sign-in is temporarily unavailable. Please try again in a moment.`);
         } else {
           const msg = getCleanServerMessage(err) || err.error?.message || 'Social sign-in is not configured on this server.';
-          this.authError = `${provider === 'google' ? 'Google' : 'GitHub'} OAuth is not configured on this server: ${msg}`;
+          this.authError = `${providerLabel} OAuth is not configured on this server: ${msg}`;
         }
         this.cdr.markForCheck();
       }
@@ -1570,6 +1635,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.cancelPendingOAuth();
     this.isAuthSubmitting = true;
     this.authError = null;
     this.authNotice = null;
@@ -1606,6 +1672,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.cancelPendingOAuth();
     this.isAuthSubmitting = true;
     this.authError = null;
     this.authNotice = null;

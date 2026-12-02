@@ -41,6 +41,23 @@ import { AuthService } from '../../core/services/auth.service';
             <span>Resume Intelligence</span>
           </button>
         </div>
+
+        <!-- Live Architecture Indicator -->
+        <div class="live-status-card glass-panel" *ngIf="apiService.connectionState$ | async as state">
+          <div class="status-header">
+            <div class="status-left">
+              <span class="status-dot" [ngClass]="state.status === 'CONNECTED' ? 'up' : ((state.status === 'CONNECTING' || state.status === 'WAKING_UP') ? 'checking' : 'down')"></span>
+              <span class="status-label">Spring Boot REST API</span>
+            </div>
+            <span class="status-value badge" [ngClass]="state.status === 'CONNECTED' ? 'badge-success' : 'badge-danger'">
+              {{ state.status === 'WAKING_UP' ? 'CONNECTING' : state.status }}
+            </span>
+          </div>
+
+          <div *ngIf="state.status === 'DISCONNECTED'" class="status-offline-alert">
+            <button type="button" class="btn btn-outline-primary btn-sm" (click)="retryApiCheck()" id="btn-retry-connection">Retry Connection</button>
+          </div>
+        </div>
       </section>
 
       <!-- Feature Capabilities Section -->
@@ -173,7 +190,48 @@ import { AuthService } from '../../core/services/auth.service';
       gap: 16px;
       flex-wrap: wrap;
       justify-content: center;
-      margin-bottom: 16px;
+      margin-bottom: 48px;
+    }
+
+    .live-status-card {
+      width: 100%;
+      max-width: 520px;
+      padding: 16px 20px;
+      border-radius: var(--radius-xl);
+      text-align: left;
+    }
+
+    .status-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0;
+      padding: 0;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-label {
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+    }
+
+    .status-offline-alert {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(244, 63, 94, 0.1);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
     }
 
     .features-section {
@@ -338,7 +396,7 @@ import { AuthService } from '../../core/services/auth.service';
   `]
 })
 export class LandingPageComponent {
-  private apiService = inject(ApiService);
+  public apiService = inject(ApiService);
   public authService = inject(AuthService);
   private router = inject(Router);
 
@@ -382,4 +440,8 @@ export class LandingPageComponent {
       icon: 'interview'
     }
   ];
+
+  retryApiCheck(): void {
+    this.apiService.checkHealth().subscribe();
+  }
 }

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, TimeoutError, of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { NavbarComponent } from './navbar.component';
@@ -458,6 +458,97 @@ describe('NavbarComponent - OTP Password Reset & Social OAuth Verification', () 
       authServiceSpy.login.mockReturnValueOnce(throwError(() => ({ status: 502 })));
       component.submitLogin();
       expect(component.authError).toBe('Service is temporarily unavailable. Please try again in a moment.');
+    });
+  });
+
+  describe('Google & GitHub OAuth Loading State & Timeout Resilience', () => {
+    it('should isolate OAuth loading state from email Sign In Authenticating state and redirect cleanly', () => {
+      const oauthSubject = new Subject<any>();
+      authServiceSpy.getOAuthAuthorizationUrl.mockReturnValueOnce(oauthSubject.asObservable());
+      const navSpy = vi.spyOn(component as any, 'navigateExternal').mockImplementation(() => {});
+
+      component.openAuthModal('LOGIN');
+      fixture.detectChanges();
+
+      component.initiateOAuth('google');
+      fixture.detectChanges();
+
+      // Must NOT flip the email/password Sign In button to "Authenticating..."
+      expect(component.isAuthSubmitting).toBe(false);
+      expect(component.oauthSubmittingProvider).toBe('google');
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const googleBtn = compiled.querySelector('#btn-login-google') as HTMLButtonElement;
+      const signInBtn = compiled.querySelector('button[type="submit"]') as HTMLButtonElement;
+      expect(googleBtn.disabled).toBe(true);
+      expect(googleBtn.textContent).toContain('Connecting to Google...');
+      expect(signInBtn.textContent).not.toContain('Authenticating...');
+
+      // Duplicate click while in flight is ignored
+      component.initiateOAuth('google');
+      expect(authServiceSpy.getOAuthAuthorizationUrl).toHaveBeenCalledTimes(1);
+
+      // Complete with valid URL -> redirects and resets loading state
+      oauthSubject.next({
+        configured: true,
+        provider: 'google',
+        authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=abc&state=xyz'
+      });
+      oauthSubject.complete();
+
+      expect(navSpy).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?client_id=abc&state=xyz');
+      expect(component.oauthSubmittingProvider).toBeNull();
+    });
+
+    it('should reset loading state and show friendly error on OAuth timeout or missing authorization URL', () => {
+      authServiceSpy.getOAuthAuthorizationUrl.mockReturnValueOnce(throwError(() => new TimeoutError()));
+
+      component.openAuthModal('LOGIN');
+      component.initiateOAuth('google');
+
+      expect(component.oauthSubmittingProvider).toBeNull();
+      expect(component.isAuthSubmitting).toBe(false);
+      expect(component.authError).toBe('The request took too long to respond. Please try again in a moment.');
+      expect(component.authError).not.toContain('onrender.com');
+
+      // Missing authorizationUrl in HTTP 200 payload
+      authServiceSpy.getOAuthAuthorizationUrl.mockReturnValueOnce(of({
+        configured: false,
+        provider: 'google',
+        authorizationUrl: null,
+        message: 'Provider disabled'
+      }));
+
+      component.initiateOAuth('google');
+      expect(component.oauthSubmittingProvider).toBeNull();
+      expect(component.authError).toBe('Provider disabled');
+    });
+
+    it('should cancel pending OAuth request and reset state when closing modal or switching auth tab', () => {
+      const oauthSubject = new Subject<any>();
+      authServiceSpy.getOAuthAuthorizationUrl.mockReturnValue(oauthSubject.asObservable());
+      const navSpy = vi.spyOn(component as any, 'navigateExternal').mockImplementation(() => {});
+
+      component.openAuthModal('LOGIN');
+      component.initiateOAuth('google');
+      expect(component.oauthSubmittingProvider).toBe('google');
+
+      // Switch tab cancels in-flight OAuth request
+      component.setAuthMode('REGISTER');
+      expect(component.oauthSubmittingProvider).toBeNull();
+      expect(component.isAuthSubmitting).toBe(false);
+
+      // Late emission after cancel must not redirect
+      oauthSubject.next({ configured: true, authorizationUrl: 'https://accounts.google.com/late' });
+      expect(navSpy).not.toHaveBeenCalled();
+
+      // Closing modal also resets loading state
+      const oauthSubject2 = new Subject<any>();
+      authServiceSpy.getOAuthAuthorizationUrl.mockReturnValue(oauthSubject2.asObservable());
+      component.initiateOAuth('github');
+      expect(component.oauthSubmittingProvider).toBe('github');
+      component.closeAuthModal();
+      expect(component.oauthSubmittingProvider).toBeNull();
     });
   });
 });

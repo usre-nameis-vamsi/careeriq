@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, tap, catchError, of } from 'rxjs';
+import { BehaviorSubject, Observable, TimeoutError, catchError, of, retry, tap, throwError, timeout, timer } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AuthResponse,
@@ -219,23 +219,48 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.baseUrl}/auth/reset-password`, req);
   }
 
+  public readonly OAUTH_REQUEST_TIMEOUT_MS = 25_000;
+  public readonly OAUTH_RETRY_DELAY_MS = 4_000;
+  public readonly OAUTH_MAX_RETRIES = 2;
+
+  private isRetryableOAuthError(error: unknown): boolean {
+    if (error instanceof TimeoutError || (error as { name?: string })?.name === 'TimeoutError') {
+      return true;
+    }
+    const status = (error as { status?: unknown })?.status;
+    return status === 0 || status === 502 || status === 503 || status === 504;
+  }
+
   public getOAuthStatus(): Observable<OAuthStatusResponse> {
     return this.http.get<OAuthStatusResponse>(`${this.baseUrl}/auth/oauth2/status`);
   }
 
   public getOAuthAuthorizationUrl(provider: 'google' | 'github'): Observable<OAuthUrlResponse> {
-    return this.http.get<OAuthUrlResponse>(`${this.baseUrl}/auth/oauth2/authorize/${provider}`);
+    return this.http.get<OAuthUrlResponse>(`${this.baseUrl}/auth/oauth2/authorize/${provider}`).pipe(
+      timeout(this.OAUTH_REQUEST_TIMEOUT_MS),
+      retry({
+        count: this.OAUTH_MAX_RETRIES,
+        delay: (error) => {
+          if (!this.isRetryableOAuthError(error)) {
+            return throwError(() => error);
+          }
+          return timer(this.OAUTH_RETRY_DELAY_MS);
+        }
+      })
+    );
   }
 
   public exchangeOAuthCode(provider: string, req: OAuthExchangeRequest): Observable<AuthResponse> {
     const normProvider = provider ? provider.trim().toLowerCase() : 'google';
     return this.http.post<AuthResponse>(`${this.baseUrl}/auth/oauth2/exchange/${normProvider}`, req).pipe(
+      timeout(this.OAUTH_REQUEST_TIMEOUT_MS),
       tap((res) => this.handleAuthSuccess(res))
     );
   }
 
   public exchangeOAuthCodeGeneric(req: OAuthExchangeRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.baseUrl}/auth/oauth2/exchange`, req).pipe(
+      timeout(this.OAUTH_REQUEST_TIMEOUT_MS),
       tap((res) => this.handleAuthSuccess(res))
     );
   }

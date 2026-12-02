@@ -87,9 +87,11 @@ export interface OAuthStatusResponse {
 }
 
 export interface OAuthUrlResponse {
-  authorizationUrl: string;
+  configured?: boolean;
+  authorizationUrl: string | null;
   provider: string;
-  state: string;
+  state?: string;
+  message?: string;
 }
 
 export interface OAuthExchangeRequest {

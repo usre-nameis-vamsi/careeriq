@@ -7,7 +7,7 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BackendConnectionState } from '../../core/models/health.model';
 
-describe('LandingPageComponent - Backend-Independent Public Render', () => {
+describe('LandingPageComponent - Spring Boot Status Section & Raw Error Suppression', () => {
   let component: LandingPageComponent;
   let fixture: ComponentFixture<LandingPageComponent>;
   let connectionStateSubject: BehaviorSubject<BackendConnectionState>;
@@ -16,13 +16,11 @@ describe('LandingPageComponent - Backend-Independent Public Render', () => {
 
   beforeEach(async () => {
     connectionStateSubject = new BehaviorSubject<BackendConnectionState>({
-      status: 'CONNECTING',
-      statusLabel: 'Connecting'
+      status: 'CONNECTING'
     });
 
     apiServiceMock = {
       connectionState$: connectionStateSubject.asObservable(),
-      waitForBackendReady$: vi.fn().mockReturnValue(of(true)),
       checkHealth: vi.fn().mockReturnValue(of({ status: 'CONNECTED' }))
     };
 
@@ -45,53 +43,48 @@ describe('LandingPageComponent - Backend-Independent Public Render', () => {
     fixture.detectChanges();
   });
 
-  function expectNoInfrastructureIndicators(el: HTMLElement): void {
-    const text = el.textContent || '';
-    expect(el.querySelector('.live-status-card')).toBeNull();
+  it('should display Spring Boot REST API CONNECTING indicator while checking', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.live-status-card')).toBeTruthy();
+    expect(el.querySelector('.status-label')?.textContent?.trim()).toBe('Spring Boot REST API');
+    expect(el.querySelector('.status-value')?.textContent?.trim()).toBe('CONNECTING');
     expect(el.querySelector('.status-offline-alert')).toBeNull();
-    expect(el.querySelector('.status-waking-notice')).toBeNull();
-    expect(el.querySelector('#btn-retry-connection')).toBeNull();
-    expect(text).not.toContain('Spring Boot REST API');
-    expect(text).not.toContain('CONNECTING');
-    expect(text).not.toContain('Waking up backend');
-    expect(text).not.toContain('DISCONNECTED');
-    expect(text).not.toContain('Retry Connection');
-    expect(text).not.toContain('HTTP undefined');
-  }
+  });
 
-  it('should render public landing page immediately while backend is starting', () => {
-    connectionStateSubject.next({ status: 'WAKING_UP', statusLabel: 'WAKING_UP', attempt: 2 });
+  it('should preserve Connected indicator when backend is CONNECTED', () => {
+    connectionStateSubject.next({ status: 'CONNECTED' });
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('#landing-page-root')).toBeTruthy();
-    expect(el.querySelector('#hero-launch-careeriq-btn')).toBeTruthy();
-    expect(el.querySelector('#hero-resumes-btn')).toBeTruthy();
-    expectNoInfrastructureIndicators(el);
+    const badge = el.querySelector('.status-value');
+    expect(badge?.textContent?.trim()).toBe('CONNECTED');
+    expect(badge?.classList.contains('badge-success')).toBe(true);
+    expect(el.querySelector('.status-dot.up')).toBeTruthy();
+    expect(el.querySelector('.status-offline-alert')).toBeNull();
   });
 
-  it('should render public landing page normally while backend is unavailable without status cards or banners', () => {
+  it('should preserve Disconnected indicator and Retry Connection button while suppressing raw backend error messages', () => {
     connectionStateSubject.next({
       status: 'DISCONNECTED',
-      statusLabel: 'DISCONNECTED',
-      errorKind: 'TIMEOUT',
-      errorMessage: 'Service unavailable'
+      errorMessage: 'Backend responded with HTTP undefined: Timeout has occurred'
     });
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('#landing-page-root')).toBeTruthy();
-    expect(el.querySelectorAll('.feature-card').length).toBe(5);
-    expect(el.querySelector('#bottom-launch-careeriq-btn')).toBeTruthy();
-    expectNoInfrastructureIndicators(el);
-  });
+    const badge = el.querySelector('.status-value');
+    expect(badge?.textContent?.trim()).toBe('DISCONNECTED');
+    expect(badge?.classList.contains('badge-danger')).toBe(true);
+    expect(el.querySelector('.status-dot.down')).toBeTruthy();
 
-  it('should render cleanly once backend becomes CONNECTED without displaying status panels', () => {
-    connectionStateSubject.next({ status: 'CONNECTED', statusLabel: 'CONNECTED' });
-    fixture.detectChanges();
+    const text = el.textContent || '';
+    expect(text).not.toContain('Backend responded with HTTP undefined');
+    expect(text).not.toContain('Timeout has occurred');
+    expect(el.querySelector('.status-offline-alert p')).toBeNull();
 
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('#landing-page-root')).toBeTruthy();
-    expectNoInfrastructureIndicators(el);
+    const retryBtn = el.querySelector('#btn-retry-connection') as HTMLButtonElement;
+    expect(retryBtn).toBeTruthy();
+    expect(retryBtn.textContent?.trim()).toBe('Retry Connection');
+    retryBtn.click();
+    expect(apiServiceMock.checkHealth).toHaveBeenCalledTimes(1);
   });
 });
