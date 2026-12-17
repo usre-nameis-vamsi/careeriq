@@ -1,6 +1,6 @@
 export const environment = {
   production: true,
-  // Production URL aligned with Render Web Service 'careeriq-backend-s16j'
-  apiBaseUrl: 'https://careeriq-backend-s16j.onrender.com/api',
-  backendUrl: 'https://careeriq-backend-s16j.onrender.com'
+  // Production URL aligned with Railway backend deployment
+  apiBaseUrl: 'https://careeriq-production-55f05168.up.railway.app/api',
+  backendUrl: 'https://careeriq-production-55f05168.up.railway.app'
 };
